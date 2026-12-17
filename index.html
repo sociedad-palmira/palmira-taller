@@ -679,6 +679,17 @@ button,input,select{font:inherit;color:inherit}
   </div>
 </div>
 
+<div class="sheet" id="confSheet" hidden role="alertdialog" aria-modal="true" aria-labelledby="confTitle" aria-describedby="confText">
+  <div class="sheet-card" style="max-width:460px">
+    <h3 id="confTitle"></h3>
+    <p id="confText"></p>
+    <div class="sheet-actions">
+      <button class="btn btn-danger" id="confOk" type="button"></button>
+      <button class="btn btn-quiet" id="confNo" type="button">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="restoSheet" hidden role="dialog" aria-modal="true" aria-labelledby="restoTitle">
   <div class="sheet-card">
     <p class="eyebrow" id="restoMat"></p>
@@ -3976,6 +3987,7 @@ document.addEventListener('keydown', e => {
   else if (!$('#prnSheet').hidden) $('#prnSheet').hidden = true;
   else if (!$('#qrSheet').hidden) $('#qrSheet').hidden = true;
   else if (!$('#cuentaSheet').hidden) $('#cuentaSheet').hidden = true;
+  else if (!$('#confSheet').hidden) cerrarConf();
   else if (!$('#viewer').hidden && !document.body.classList.contains('solo')) cerrarVisor();
 });
 
@@ -4903,7 +4915,7 @@ function itemHTML(i){
   const atrasado = i.fecha && !i.fin && i.fecha < hoyISO();
   const acts = (i.enviado ? '<button type="button" class="btn btn-primary" data-act="abrir">Abrir</button>' : '<button type="button" class="btn btn-primary" data-act="editar">Seguir ingresando</button>')
     + (i.tipo === 'manual' && i.enviado ? '<button type="button" class="btn" data-act="editar">Editar</button>' : '')
-    + (i.tipo === 'nube' ? '' : `<button type="button" class="btn btn-quiet" data-act="borrar" aria-label="${i.tipo === 'manual' ? 'Eliminar' : 'Quitar de la lista'} ${esc(i.titulo)}">${i.tipo === 'manual' ? 'Eliminar' : 'Quitar'}</button>`);
+    + `<button type="button" class="btn btn-quiet" data-act="borrar" aria-label="Eliminar ${esc(i.titulo)}">Eliminar</button>`;
   return `<div class="jitem ini-item${i.fin ? ' usado' : ''}" data-tipo="${i.tipo}" data-id="${esc(i.id)}">
     <div style="min-width:0"><div class="ini-t"><b>${esc(i.titulo)}</b>${chipEstado(i)}${chipNube(i)}${atrasado ? '<span class="st st-mal">Entrega atrasada</span>' : ''}</div><p>${esc(i.det)}</p></div>
     <div class="acts">${acts}</div></div>`;
@@ -4971,20 +4983,52 @@ $('#inicio').addEventListener('click', e => {
   if (act === 'cuenta'){ abrirCuenta(); return; }
   const box = b.closest('[data-tipo]'); if (!box) return;
   const tipo = box.dataset.tipo, id = box.dataset.id;
-  if (tipo === 'nube'){ if (act === 'abrir'){ const n = NUBE_LISTA.find(x => x.pid === id); abrirDeNube(id, n && n.nombre); } return; }
+  if (tipo === 'nube' && act === 'abrir'){ const n = NUBE_LISTA.find(x => x.pid === id); abrirDeNube(id, n && n.nombre); return; }
+  if (tipo === 'nube' && act === 'borrar'){ borrarProyecto(id, (NUBE_LISTA.find(x => x.pid === id) || {}).nombre || 'Proyecto', null); return; }
+  if (tipo === 'nube') return;
   const J = tipo === 'manual' ? TRABAJOS.find(t => t.id === id) : null, r = tipo === 'sk' ? RECIENTES.find(x => x.clave === id) : null;
   if (!J && !r){ renderInicio(); return; }
   if (act === 'abrir'){ iniciarProyecto(J ? trabajoARaw(J) : r.raw); return; }
   if (act === 'editar' && J){ abrirEditor(J, 'inicio'); return; }
   if (act === 'borrar'){
-    const k = tipo + ':' + id;
-    if (borrarArmado !== k){ borrarArmado = k; b.textContent = 'Toca otra vez'; b.classList.add('btn-danger'); setTimeout(() => { if (borrarArmado === k){ borrarArmado = null; refrescarInicio(); } }, 4000); return; }
-    borrarArmado = null;
-    if (J){ TRABAJOS = TRABAJOS.filter(t => t.id !== id); guardar(TKEY, TRABAJOS); toast(`Trabajo ${J.numero} eliminado`); }
-    else { RECIENTES = RECIENTES.filter(x => x.clave !== id); guardarRecientes(); toast('Proyecto quitado de la lista (el archivo sigue en tu computador)'); }
-    renderInicio();
+    if (J){
+      confirmar(`¿Eliminar el trabajo ${J.numero}?`, `Se borra "${J.numero} · ${J.cliente || 'Sin nombre'}" con todas sus piezas. Esto no se puede deshacer.`, 'Eliminar trabajo', () => {
+        TRABAJOS = TRABAJOS.filter(x => x.id !== id); guardar(TKEY, TRABAJOS); renderInicio(); toast(`Trabajo ${J.numero} eliminado`);
+      });
+    } else borrarProyecto(hashCorto(r.clave), r.nombre, r);
   }
 });
+// Proyecto de SketchUp: si está en la base de datos y el equipo entró con la cuenta, se borra de todos los equipos.
+// Si no, solo se quita de este equipo (si siguiera en la base de datos, volvería a aparecer).
+function borrarProyecto(pid, nombre, r){
+  const enNube = !r || !!r.nube || NUBE_LISTA.some(n => n.pid === pid);
+  const quitarLocal = () => { RECIENTES = RECIENTES.filter(x => hashCorto(x.clave) !== pid); guardarRecientes(); };
+  if (enNube && USUARIO){
+    confirmar(`¿Eliminar "${nombre}"?`, 'Se borra de la base de datos y de todos los equipos del taller. Los QR de sus etiquetas ya impresas dejarán de mostrar el mueble. El archivo .palmira.json sigue en tu computador, por si necesitas abrirlo de nuevo.', 'Eliminar de todos los equipos', async () => {
+      try { await borrarDeNube(pid); }
+      catch(e){ console.error(e); toast(`No se pudo borrar de la base de datos: ${errorNube(e)}`); return; }
+      quitarLocal(); NUBE_LISTA = NUBE_LISTA.filter(x => x.pid !== pid); renderInicio(); toast(`"${nombre}" eliminado de todos los equipos`);
+    });
+  } else if (enNube){
+    confirmar(`¿Quitar "${nombre}" de este equipo?`, 'Se quita de la lista de este equipo, pero sigue en la base de datos del taller. Para borrarlo de todos los equipos, primero entra con la cuenta del taller.', 'Quitar de este equipo', () => {
+      quitarLocal(); renderInicio(); toast(`"${nombre}" quitado de este equipo`);
+    });
+  } else {
+    confirmar(`¿Quitar "${nombre}" de la lista?`, 'Se quita de este equipo. El archivo .palmira.json sigue en tu computador.', 'Quitar', () => {
+      quitarLocal(); renderInicio(); toast(`"${nombre}" quitado de la lista`);
+    });
+  }
+}
+// Ventana de confirmación
+let confAccion = null;
+function confirmar(titulo, texto, boton, fn){
+  $('#confTitle').textContent = titulo; $('#confText').textContent = texto; $('#confOk').textContent = boton;
+  confAccion = fn; $('#confSheet').hidden = false; $('#confNo').focus();
+}
+const cerrarConf = () => { confAccion = null; $('#confSheet').hidden = true; };
+$('#confOk').addEventListener('click', async () => { const fn = confAccion; cerrarConf(); if (fn) await fn(); });
+$('#confNo').addEventListener('click', cerrarConf);
+$('#confSheet').addEventListener('click', e => { if (e.target.id === 'confSheet') cerrarConf(); });
 $('#btnEditJob').addEventListener('click', () => {
   const job = P.manual && TRABAJOS.find(t => t.id === P.manual.id);
   if (job) abrirEditor(job, 'taller'); else toast('Este trabajo ya no está guardado en este equipo.');
@@ -5083,6 +5127,12 @@ async function listaNube(){
     NUBE_ERR = ''; NUBE_OK = true;
   } catch(e){ console.error(e); NUBE_ERR = errorNube(e); }
   refrescarInicio();
+}
+async function borrarDeNube(pid){
+  const { db } = await nube();
+  const b = db.batch();
+  b.delete(db.collection('proyectos').doc(pid)); b.delete(db.collection('proyectos_lista').doc(pid));
+  await b.commit();
 }
 async function proyectoDeNube(pid){
   const { db } = await nube();
