@@ -649,10 +649,10 @@ function normalizar(c){
   const esquina=c.tipo!=="MC01"&&!abierto&&(c.esquina==="der"||c.esquina==="izq")?c.esquina:"",d0=(v,d)=>v===null||v===undefined||v===""?d:pos0(v,d);
   const tapaAncho=esquina?Math.max(e,Math.min(A-100,pos(c.tapaAncho,ESQ.tapa))):0,retorno=esquina?d0(c.retorno,ESQ.retorno):0,relleno=esquina?Math.max(retorno>0?e:0,Math.min(tapaAncho,d0(c.relleno,ESQ.relleno))):0;
   const altoComp=tor&&(c.uso==="especiero"||(c.uso!=="caliente"&&!["puerta","1","2","3"].includes(String(c.inferior??""))));
-  const sinP=sinPuertas(c),tirador=sinP?"asa":alto?(TIR_AEREO[c.tirador]?c.tirador:"asa"):altoComp?"asa":TIRADORES[c.tirador]?c.tirador:"asa",puertas=abierto||sinP?0:tor?(c.uso==="especiero"?0:Number(c.puertas)===2?2:1):esquina||diam?1:esqL?2:Number(c.puertas)===1?1:2,luzBase=alto?AEREO.luzSup:pos0(c.luzSup,TIRADORES[tirador].luz),luzSup=alto||tor?AEREO.luzSup:luzBase+(+c.regExtra||0),luzLat=pos0(c.luzLat,1.5);
+  const sinP=sinPuertas(c),tapaInf=tapaInfDe(c,{alto,abierto,esqL,camp:camp0,sinP}),tir0=sinP?"asa":alto?(TIR_AEREO[c.tirador]?c.tirador:"asa"):altoComp?"asa":TIRADORES[c.tirador]?c.tirador:"asa",tirador=tirTapa(tapaInf,tir0),puertas=abierto||sinP?0:tor?(c.uso==="especiero"?0:Number(c.puertas)===2?2:1):esquina||diam?1:esqL?2:Number(c.puertas)===1?1:2,luzBase=alto?AEREO.luzSup:pos0(c.luzSup,TIRADORES[tirador].luz),luzSup=alto||tor?AEREO.luzSup:luzBase+(+c.regExtra||0),luzLat=pos0(c.luzLat,1.5);
   /* referencia de la caliente: el frente de abajo de una cajonera de 2 cajones con las mismas luces (alto de bajo estándar) */
   const gT=tor?geoTorre(c,H,luzLat,tirador==="asa"?2*luzLat:luzBase,tirador!=="asa",(TORRE.hBase-luzBase-(+c.regExtra||0)-(tirador==="asa"?2*luzLat:luzBase))/2):null;
-  const hPuerta=alto?H-AEREO.luzSup+(tirador==="largo"&&!camp0?AEREO.bajada:0):tor?H-luzSup-gT.zU:H-luzSup-REGLAS.luzInferior,bisAuto=bisagrasAuto(hPuerta),bm=opt(c.bisManual),apertura=+c.apertura===165?165:110;
+  const hPuerta=alto?H-AEREO.luzSup+bajoPuerta(tapaInf,tirador,camp0,e):tor?H-luzSup-gT.zU:H-luzSup-REGLAS.luzInferior,bisAuto=bisagrasAuto(hPuerta),bm=opt(c.bisManual),apertura=+c.apertura===165?165:110;
   const repisas=Math.max(0,Math.min(12,Math.round(Number(c.repisas)||0)));
   const profAuto=P-eF-REGLAS.retranqueoRepisa-(esquina?ESQ.pieza:0),pr=opt(c.profRepisa);
   const caj=c.tipo==="MC01",cajones=caj?(+c.cajones===3?3:["2i","esp","horno"].includes(String(c.cajones))?String(c.cajones):2):0,corredera=cajones==="esp"||(tor&&c.uso==="especiero")||c.corredera==="telescopica"?"telescopica":"oculta";let cj=null;
@@ -687,7 +687,7 @@ function normalizar(c){
     if(fr.length)cj={Lc,torre:true}}
   const matCasco=String(c.matCasco||"").trim()||"Roble Blanco PELIKANO",matFrente=String(c.matFrente||"").trim()||"Niebla PELIKANO";
   return {...c,proyecto:String(c.proyecto||"").trim()||"Sin título",nombre:String(c.nombre||"").trim()||"MB01",A,H,P,e,eF,gaveta:pos(c.gaveta,15),cortoOculta:Math.max(0,+c.cortoOculta||0),patas,puertas,
-    tirador,luzSup,luzLat,hPuerta,bisAuto,apertura,cajones,corredera,cj,torre,tapas:["izq","der","ambas"].includes(c.tapas)?c.tapas:"",tapaCfg:c.tapaCfg||null,verHorno:cajones==="horno"&&c.horno!=="sin",abre:esquina?(c.bisagrasEn==="lateral"?(esquina==="der"?"izq":"der"):esquina):(c.abre==="der"?"der":"izq"),bisLateral:!!esquina&&c.bisagrasEn==="lateral",esquina,tapaAncho,relleno,retorno,esqL,A2,P2,diam,abierto,radio:c.radio==null||c.radio===""?REPA.radio:pos0(c.radio,REPA.radio),vetaH:c.vetaFrente==="h",espInterior:c.espInterior==="accesorio"?"accesorio":"melamina",bis:bm?Math.round(bm):bisAuto,repisas,profAuto,profRepisa:pr||profAuto,
+    tirador,luzSup,luzLat,hPuerta,bisAuto,apertura,cajones,corredera,cj,torre,tapas:["izq","der","ambas"].includes(c.tapas)?c.tapas:"",tapaInf,tirPedido:tir0,sinManilla:tapaInf==="menos2"||tapaInf==="perfil",tapaCfg:c.tapaCfg||null,verHorno:cajones==="horno"&&c.horno!=="sin",abre:esquina?(c.bisagrasEn==="lateral"?(esquina==="der"?"izq":"der"):esquina):(c.abre==="der"?"der":"izq"),bisLateral:!!esquina&&c.bisagrasEn==="lateral",esquina,tapaAncho,relleno,retorno,esqL,A2,P2,diam,abierto,radio:c.radio==null||c.radio===""?REPA.radio:pos0(c.radio,REPA.radio),vetaH:c.vetaFrente==="h",espInterior:c.espInterior==="accesorio"?"accesorio":"melamina",bis:bm?Math.round(bm):bisAuto,repisas,profAuto,profRepisa:pr||profAuto,
     campana:camp0?{...camp0,A0,H0}:null,sobre:sob0?{...sob0,A0}:null,matCasco,matFrente,cantoEsp:pos(c.cantoEsp,1.5),descontar:!!c.descontar,cantoCasco:"Canto "+matCasco,cantoFrente:"Canto "+matFrente};
 }
 function caja(t){const M=t.matriz_mm,mn=[1e12,1e12,1e12],mx=[-1e12,-1e12,-1e12];
@@ -709,7 +709,7 @@ function generarAereo(n,org=[0,0,0]){if(n.abierto)return generarRepisasAereo(n,o
     T("Fondo",n.matCasco,H-2*e,ci,[0,0,-1],[1,0,0],[0,-1,0],[X0+e,Yb,top-e],{},eF),
     T("Lateral",n.matCasco,H,P,[0,0,-1],[0,1,0],[1,0,0],[X0+A-e,Yf,top],kl),
     T("Lateral",n.matCasco,H,P,[0,0,-1],[0,1,0],[1,0,0],[X0,Yf,top],kl)];
-  const np=n.puertas,PX=puertasX(n),wd=np?PX[0].wd:1,hd=n.hPuerta,zi=Z0-(largo&&!n.campana?Q.bajada:0),puertas=[];
+  const np=n.puertas,PX=puertasX(n),wd=np?PX[0].wd:1,hd=n.hPuerta,zi=Z0-bajoPuerta(n.tapaInf,n.tirador,n.campana,e),puertas=[];
   for(let i=np-1;i>=0;i--)puertas.push({...vetaOk(T(`Puerta L${i+1}-${np}`,n.matFrente,hd,PX[i].wd,[0,0,-1],[1,0,0],[0,-1,0],[X0+PX[i].x0,Yf,zi+hd],{l1:cf,l2:cf,a1:cf,a2:cf}),n.vetaH),bisagras:ladoBisagra(n,i,np)});
   /* esquinero recto aéreo (1303 «ciego»): igual que el bajo, tapa fija de frente y amarre de 70 mm para las bisagras detrás del relleno, de la base al techo.
      El techo va entero hasta el frente, así que el amarre no lleva rebaje */
@@ -723,11 +723,11 @@ function generarAereo(n,org=[0,0,0]){if(n.abierto)return generarRepisasAereo(n,o
   const M=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,r1(x),r1(y),r1(z),1];
   const muebles=[{id:1,nombre,definicion:n.esquina?(gola?ESQA.cascoGola:ESQA.casco):gola?Q.codigoGola:Q.codigo,origen:n.esquina?(gola?ESQA.origenGola:ESQA.origen):gola?Q.origenGola:Q.origen,matriz_mm:M(X0,Yb,Z0),tablas:casco,
       herrajes:gola?[{nombre:`Perfil gola módulo alto ${r1(ci/10).toFixed(1)} cm`,cantidad:1,largo_mm:r1(ci),barra_mm:GOLA.barra}]:[]},
-    ...(np?[{id:2,nombre,definicion:DEF_MB01.puerta,origen:null,matriz_mm:M(X0+PX[0].x0,Yf,zi),tablas:puertas,herrajes:[{nombre:nomBisagra(n),cantidad:n.bis*np},...(n.tirador==="asa"?[{nombre:"Tirador de asa 14 cm",cantidad:np}]:[])]}]:[])];
+    ...(np?[{id:2,nombre,definicion:DEF_MB01.puerta,origen:null,matriz_mm:M(X0+PX[0].x0,Yf,zi),tablas:puertas,herrajes:[{nombre:nomBisagra(n),cantidad:n.bis*np},...(n.tirador==="asa"&&!n.sinManilla?[{nombre:"Tirador de asa 14 cm",cantidad:np}]:[])]}]:[])];
   if(nr)muebles.push({id:3,nombre,definicion:DEF_MB01.divisor,origen:null,matriz_mm:M(X0+e,ys,z0),tablas:repisas,herrajes:[]});
   const acc=[];
   if(gola)acc.push({tipo:"gola",mn:[X0+e,Yf+rg-2,Z0],mx:[X0+A-e,Yf+rg,Z0+e]},{tipo:"gola",mn:[X0+e,Yf+2,Z0+e-2],mx:[X0+A-e,Yf+rg,Z0+e]});
-  if(n.tirador==="asa")for(let i=0;i<np;i++){const x0=X0+PX[i].x0,x1=x0+PX[i].wd,hx=ladoBisagra(n,i,np)==="derecha"?x0+28:x1-40;acc.push({tipo:"tirador",door:true,di:i,mn:[hx,Yf-44,zi+40],mx:[hx+12,Yf-18,zi+168]})}
+  if(n.tirador==="asa"&&!n.sinManilla)for(let i=0;i<np;i++){const x0=X0+PX[i].x0,x1=x0+PX[i].wd,hx=ladoBisagra(n,i,np)==="derecha"?x0+28:x1-40;acc.push({tipo:"tirador",door:true,di:i,mn:[hx,Yf-44,zi+40],mx:[hx+12,Yf-18,zi+168]})}
   const avisos=[],placas=PLACAS_STD.map(s=>s.match(/\d+(\.\d+)?/g).map(Number));
   for(const t of[...casco,...puertas,...repisas.slice(0,1)])if(!placas.some(([pl,pw])=>t.largo<=pl&&t.ancho<=pw))avisos.push(`${t.nombre} de ${t.largo} × ${t.ancho} no cabe en ninguna placa de ${t.material} respetando la veta.`);
   if(ci<=0||hd<=0||wd<=0)avisos.push("Las medidas dejan piezas sin tamaño: revisa ancho, alto y luces.");
@@ -1067,13 +1067,36 @@ function generarTorre(n,org=[0,0,0]){
   if(esp&&t.Lc&&t.fr[0].bh<t.bandejas*(eG+CAJ.esp.sepBaranda+CAJ.esp.baranda))avisos.push(`El especiero es muy bajo para ${t.bandejas} bandejas con barandas: el armazón mide ${t.fr[0].bh} mm.`);
   for(const[px,py]of[[X0+50,Yf+PATA_FRENTE],[X0+A-50,Yf+PATA_FRENTE],[X0+50,Yb-50],[X0+A-50,Yb-50]])acc.push({tipo:"pata",c:[px,py],r:15,z0:Z0,z1:zb});
   return{muebles,avisos,acc,cajones}}
+/* tapa de abajo de los aéreos (color del frente, espesor del casco), bajo la base del módulo y de su mismo ancho; las tapas laterales bajan hasta cubrir su canto:
+   - completa: hasta el frente de las puertas; la puerta queda arriba de la tapa con 2 mm de luz y se abre con tirador (no puede bajar, ni llevar chaflán o gola);
+   - interna: del fondo del casco, sin la puerta; la puerta baja hasta cubrirla (si es puerta larga, baja además lo de siempre). El perfil gola quedaría tapado: va con tirador;
+   - 2 cm más corta que el casco: queda un hueco de 20 mm detrás de la puerta para abrirla con los dedos desde abajo; la puerta baja hasta cubrir la tapa y va sin tirador;
+   - 3 cm más corta, con manilla gola de aluminio en su canto de adelante (no va al despiece, va a la lista de materiales en barras como el perfil gola) */
+const TAPA_INF={luz:2,menos2:20,perfil:30,
+  modos:{completa:"completa, hasta el frente de las puertas",interna:"interna, del fondo del módulo (la puerta la tapa)",menos2:"2 cm más corta que el módulo, para abrir con los dedos",perfil:"3 cm más corta, con manilla gola de aluminio"}};
+function tapaInfDe(c,x){if(!x.alto||x.abierto||x.esqL||x.camp)return"";const t=TAPA_INF.modos[c.tapaInf]?c.tapaInf:"";return t==="perfil"&&x.sinP?"":t}
+function tirTapa(ti,t){return!ti?t:ti==="completa"?"asa":ti==="interna"?(t==="gola"?"asa":t):"asa"}
+/* cuánto baja la puerta del aéreo bajo la base del casco (negativo: queda más arriba) */
+function bajoPuerta(ti,tir,camp,e){const b=tir==="largo"&&!camp?AEREO.bajada:0;return!ti?b:ti==="completa"?-TAPA_INF.luz:e+b}
+function agregarTapaInf(n,g,org){const ti=n.tapaInf;if(!ti)return;const[X0,Yb,Z0]=org,e=n.e,P=n.P,kf=n.cantoFrente,lados=n.tapas==="ambas"?["izq","der"]:n.tapas?[n.tapas]:[];
+  const D=ti==="completa"?P+e:ti==="interna"?P:P-(ti==="menos2"?TAPA_INF.menos2:TAPA_INF.perfil),y0=Yb-D,z=Z0-e,M=[1,0,0,0,0,1,0,0,0,0,1,0,r1(X0),r1(y0),r1(z),1];
+  const pid=Math.max(0,...g.muebles.flatMap(m=>m.tablas.map(t=>t.pid)))+1;
+  const t={pid,nombre_modelo:n.nombre+" Tapa inferior",material:n.matFrente,largo:r1(n.A),ancho:r1(D),espesor:e,veta:"largo",ejes:{largo:"x",ancho:"y",espesor:"z"},
+    cantos:{largo1:ti==="perfil"?null:kf||null,largo2:null,ancho1:lados.includes("izq")?null:kf||null,ancho2:lados.includes("der")?null:kf||null},forma:"rectangular",caras:6,
+    caja_local_mm:[0,0,0,r1(n.A),r1(D),e],matriz_mm:M.slice(),nombre:"Tapa inferior"};
+  g.muebles.push({id:Math.max(0,...g.muebles.map(m=>m.id))+1,nombre:n.nombre,definicion:"Tapa inferior",origen:null,matriz_mm:M,tablas:[t],
+    herrajes:ti==="perfil"?[{nombre:`Manilla gola para aéreo ${r1(n.A/10).toFixed(1)} cm`,cantidad:1,largo_mm:r1(n.A),barra_mm:GOLA.barra}]:[]});
+  /* la manilla: ala pegada al canto de la tapa y labio abajo hacia la puerta, que deja el hueco para los dedos */
+  if(ti==="perfil"){const yF=Yb-P;g.acc=[...(g.acc||[]),{tipo:"gola",mn:[X0,y0-2,z].map(r1),mx:[X0+n.A,y0,Z0].map(r1)},{tipo:"gola",mn:[X0,yF+14,z].map(r1),mx:[X0+n.A,y0,z+2].map(r1)},{tipo:"gola",mn:[X0,yF+14,z].map(r1),mx:[X0+n.A,yF+16,z+9].map(r1)}]}
+  const q={largo:"bajar para abrirla desde abajo",chaflan:"llevar chaflán abajo",gola:"llevar perfil gola"}[n.tirPedido];
+  if(q&&n.tirPedido!==n.tirador&&!n.sinManilla)g.avisos.push(ti==="completa"?`Con la tapa completa abajo la puerta no puede ${q}: queda con tirador.`:`Con la tapa interna abajo el perfil gola queda tapado: la puerta queda con tirador.`)}
 /* tapas laterales (de color del frente, del espesor del casco), afuera del costado del módulo:
    - torre: lateral de piso a techo, de la profundidad de la cubierta más unos mm (Ajustes);
    - bajos, cajoneras y altos: del tamaño del módulo, hasta el frente de las puertas (los bajos desde el piso).
    Atrás, donde topa con la pared, lleva los rebajes para el guardapolvo (abajo) y la cornisa (arriba) si el espacio los tiene: se hacen a mano. */
 function agregarTapas(n,g,org){const lados=n.tapas==="ambas"?["izq","der"]:n.tapas?[n.tapas]:[];if(!lados.length||n.esqL)return;
   const c=n.tapaCfg||{},[X0,Yb,Z0]=org,e=n.e,tor=n.tipo==="MT01",al=n.tipo==="MA01",zb=Z0+n.patas,top=zb+n.H,kf=n.cantoFrente;
-  const D=tor?(+c.cubProf||600)+(+c.extra||0):n.P+e,z0=al?zb-(n.tirador==="largo"&&!n.campana?AEREO.bajada:0):Z0,z1=tor&&+c.techo>top?+c.techo:top,H=z1-z0,yF=Yb-D,zon=[],tx=[];
+  const D=tor?(+c.cubProf||600)+(+c.extra||0):n.P+e,z0=al?zb-Math.max(bajoPuerta(n.tapaInf,n.tirador,n.campana,e),n.tapaInf?e:0):Z0,z1=tor&&+c.techo>top?+c.techo:top,H=z1-z0,yF=Yb-D,zon=[],tx=[];
   if(!al&&c.guard&&c.guard.alto>0&&c.guard.esp>0){zon.push({largo:[r1(H-c.guard.alto),r1(H)],ancho:[r1(D-c.guard.esp),r1(D)]});tx.push(`abajo, ${r1(c.guard.esp)} × ${r1(c.guard.alto)} mm para el guardapolvo`)}
   if(c.corn&&c.corn.alto>0&&c.corn.vuelo>0&&+c.techo){const baja=Math.min(c.corn.alto,z1-(c.techo-c.corn.alto));if(baja>0.5){zon.push({largo:[0,r1(baja)],ancho:[r1(D-c.corn.vuelo),r1(D)]});tx.push(`arriba, ${r1(c.corn.vuelo)} × ${r1(baja)} mm para la cornisa`)}}
   let pid=Math.max(0,...g.muebles.flatMap(m=>m.tablas.map(t=>t.pid)))+1;const nm=tor?"Lateral a techo":"Tapa lateral";
@@ -1082,7 +1105,7 @@ function agregarTapas(n,g,org){const lados=n.tapas==="ambas"?["izq","der"]:n.tap
     if(zon.length)t.corte_manual={texto:`Rebaje${zon.length>1?"s":""} en el canto de atrás (contra la pared): ${tx.join("; ")}. Se hace a mano: en el despiece la pieza va entera.`,zonas:zon.map(z=>({largo:[...z.largo],ancho:[...z.ancho]}))};
     return t});
   g.muebles.push({id:Math.max(0,...g.muebles.map(m=>m.id))+1,nombre:n.nombre,definicion:nm,origen:null,matriz_mm:[1,0,0,0,0,1,0,0,0,0,1,0,r1(lados[0]==="izq"?X0-e:X0+n.A),r1(yF),r1(z0),1],tablas,herrajes:[]})}
-function generar(n,org=[0,0,0]){const g=generarModulo(n,org);agregarTapas(n,g,org);
+function generar(n,org=[0,0,0]){const g=generarModulo(n,org);agregarTapas(n,g,org);agregarTapaInf(n,g,org);
   if(n.campana){const c=n.campana;g.acc=[...(g.acc||[]),...dibujoCampana(n,org)];
     if(c.A0<c.ancho)g.avisos.push(`La campana mide ${r1(c.ancho)} mm de ancho y el módulo medía ${r1(c.A0)} mm: el módulo se ensanchó a ${r1(n.A)} mm.`);
     if(c.H0-c.alto<CAMPANA.minMod)g.avisos.push(`Con la campana de ${r1(c.alto)} mm el mueble quedaría de ${r1(c.H0-c.alto)} mm: se dejó en ${CAMPANA.minMod} mm, así que ya no queda alineado arriba con los demás aéreos.`);
@@ -1514,7 +1537,7 @@ function ledTramos(S,R){const L={aereos:false,zocalo:false,repisas:false,...((S.
   /* bajo los aéreos: una sola tira continua por tramo de aéreos juntos en la misma pared y a la misma altura (como el zócalo y la cubierta);
      se corta donde hay campana o un hueco entre muebles. Termina 10 mm antes de cada extremo */
   if(L.aereos){const pz={};for(const a of R.mods){const n=a.n;if(n.tipo!=="MA01"||n.campana)continue;const k=+a.m.pared,d=+a.m.desde||0;
-      if(PW[k])(pz[k]=pz[k]||[]).push({s0:d,s1:d+n.A,z:a.zc,P:n.P});if(a.L2&&PW[a.L2.k])(pz[a.L2.k]=pz[a.L2.k]||[]).push({s0:a.L2.s0,s1:a.L2.s1,z:a.zc,P:n.P})}
+      if(PW[k])(pz[k]=pz[k]||[]).push({s0:d,s1:d+n.A,z:a.zc-(n.tapaInf?n.e:0),P:n.P});if(a.L2&&PW[a.L2.k])(pz[a.L2.k]=pz[a.L2.k]||[]).push({s0:a.L2.s0,s1:a.L2.s1,z:a.zc-(n.tapaInf?n.e:0),P:n.P})}
     for(const k of Object.keys(pz)){const l=pz[k].sort((p,q)=>p.s0-q.s0),m=[];for(const x of l){const u=m[m.length-1];if(u&&x.s0<=u.s1+5&&Math.abs(x.z-u.z)<2){u.s1=Math.max(u.s1,x.s1);u.P=Math.min(u.P,x.P)}else m.push({...x})}
       pz[k]=m.map(r=>({...r,t:r.P-45,a0:10,a1:10}))}
     /* en el rincón las tiras de las dos paredes se juntan en L: cada una llega hasta la línea de la otra, sin margen */
@@ -1540,7 +1563,7 @@ function calcular(S){
   const E=S.esp,PW=paredes(E),mods=[],av=[];
   S.muebles.forEach((m,i)=>{const n=modN(S,m);if(n.esqL&&+m.pared>0&&PW[+m.pared])m.desde=r1(n.esqL==="der"?PW[+m.pared].len-n.A:0);const alto=n.tipo==="MA01",z=alto?zAereo(S,m.pared,m)+(n.campana?n.campana.alto:0):0,g=generar(n,[0,0,z]),fr=marco(S,m,n,PW);
     colocar(g.muebles,fr.w,fr.s,fr.off,(i+1)*1000,g.acc);const box=union(g.muebles.flatMap(x=>x.tablas).map(caja));
-    mods.push({m,n,g,box,fr,z,zc:alto?z:n.patas,zd:alto?z-(n.tirador==="largo"&&!n.campana?AEREO.bajada:0):n.patas});for(const a of g.avisos)av.push(`${m.cod}: ${a}`);
+    mods.push({m,n,g,box,fr,z,zc:alto?z:n.patas,zd:alto?z-bajoPuerta(n.tapaInf,n.tirador,n.campana,n.e):n.patas});for(const a of g.avisos)av.push(`${m.cod}: ${a}`);
     if(fr.off>0)av.push(`${m.cod}: el guardapolvo (${r1(+S.esp.guard.alto)} mm) es más alto que las patas (${r1(n.patas)} mm), así que el módulo queda separado ${r1(fr.off)} mm de la pared. Con patas más altas queda pegado.`)});
   const vols=S.vol.map(v=>({v,box:volBox(v,PW)})).filter(x=>x.box);
   for(const a of mods){const c=a.m.cod,b=a.box;
@@ -1844,7 +1867,7 @@ function alzadoSVG(k){const E=S.esp,PW=R.PW,w=PW[k],len=w.len,H=+E.alto,fs0=Math
         s+=rr(u,a.zc,e,n.H,"otro",ne,false)+rr(u+n.A-e,a.zc,e,n.H,"otro",ne,false)+rr(u+e,a.zc,n.A-2*e,e,"otro",ne,false)+rr(u+e,z1,n.A-2*e,e,"otro",ne,false);
         for(let q=1;q<=nr;q++)s+=rr(u+e,z0+q*gp+(q-1)*e,n.A-2*e,e,"otro",ne,false)}
       else{puertasX(n).forEach(({x0:dx,wd},i)=>{const x0=u+dx;s+=rr(x0,zd,wd,n.hPuerta,"door",ne);
-          s+=abreSVG(n,i,x0,wd,zd,zt,Y);if(n.tirador==="asa"){const hx=ladoBisagra(n,i,n.puertas)==="derecha"?x0+28:x0+wd-40;s+=rr(hx,zd+40,12,128,"tir",ne,false)}
+          s+=abreSVG(n,i,x0,wd,zd,zt,Y);if(n.tirador==="asa"&&!n.sinManilla){const hx=ladoBisagra(n,i,n.puertas)==="derecha"?x0+28:x0+wd-40;s+=rr(hx,zd+40,12,128,"tir",ne,false)}
           if(n.tirador==="chaflan")s+=`<path class="chf" d="M${x0} ${Y(zd+12)} H${x0+wd}" ${ne}/>`});
         if(n.esquina){const der=n.esquina==="der",xs=der?n.A-n.tapaAncho:n.tapaAncho,R=n.relleno,x0=u+(der?xs:0),x1=u+(der?n.A:xs);s+=rr(x0,zd,x1-x0,n.hPuerta,"door fijo",ne);
           if(R>0&&R<n.tapaAncho){const xb=u+(der?xs+R:xs-R);s+=`<path class="door" d="M${xb} ${Y(zd)} V${Y(zt)}" ${ne}/>`}
@@ -1909,8 +1932,7 @@ function alzadoSVG(k){const E=S.esp,PW=R.PW,w=PW[k],len=w.len,H=+E.alto,fs0=Math
       if(!al)s+=rr(Math.min(sx(30),sx(70)),0,40,n.patas,"otro",ne,false)+rr(Math.min(sx(n.A2-30),sx(n.A2-70)),0,40,n.patas,"otro",ne,false);
       labs.push([(sx(0)+sx(n.A2))/2,al?Y(zc+n.H)-fs*.5:Y(n.patas+n.H)+fs*1.4,a.m.cod])}
     else if(Math.min(...cs.map(c=>c[1]))<60){const u0=Math.max(0,Math.min(...cs.map(c=>c[0]))),u1=Math.min(len,Math.max(...cs.map(c=>c[0])));if(u1>u0)s+=rr(u0,a.box.mn[2],u1-u0,a.box.mx[2]-a.box.mn[2],"otro")}}
-  for(const a of R.mods.filter(a=>+a.m.pared===k)){const tm=a.g.muebles.find(m=>m.definicion==="Tapa lateral"||m.definicion==="Lateral a techo");if(!tm)continue;
-    for(const t of tm.tablas){const b=caja(t),us=[[b.mn[0],b.mn[1]],[b.mx[0],b.mx[1]]].map(([x,y])=>ST(w,x,y)[0]),u0=Math.min(...us),u1=Math.max(...us);s+=rr(u0,b.mn[2],u1-u0,b.mx[2]-b.mn[2],"door",'pointer-events="none"')}}
+  for(const a of R.mods.filter(a=>+a.m.pared===k)){for(const tm of a.g.muebles.filter(m=>m.definicion==="Tapa lateral"||m.definicion==="Lateral a techo"||(m.definicion==="Tapa inferior"&&!(a.n.puertas&&a.n.tapaInf!=="completa"))))for(const t of tm.tablas){const b=caja(t),us=[[b.mn[0],b.mn[1]],[b.mx[0],b.mx[1]]].map(([x,y])=>ST(w,x,y)[0]),u0=Math.min(...us),u1=Math.max(...us);s+=rr(u0,b.mn[2],u1-u0,b.mx[2]-b.mn[2],"door",'pointer-events="none"')}}
   for(const z of R.zoc.piezas.filter(z=>z.frente&&z.pared===k))s+=rr(z.s0,0,z.s1-z.s0,z.box.mx[2],"zoc",`fill="${R.zoc.col==="negro"?"#2a2a2a":"#b9bcbf"}" data-el="zoc:0"`,false);
   {const fc=`fill="${cubHex()}" data-el="cub:0"`,rango=c=>{const cs=[[c.box.mn[0],c.box.mn[1]],[c.box.mx[0],c.box.mx[1]],[c.box.mn[0],c.box.mx[1]],[c.box.mx[0],c.box.mn[1]]].map(([x,y])=>ST(w,x,y));
       return{t:Math.min(...cs.map(q=>q[1])),u0:Math.max(0,Math.min(...cs.map(q=>q[0]))),u1:Math.min(len,Math.max(...cs.map(q=>q[0])))}},hecho=new Set();
@@ -2263,7 +2285,7 @@ function tablas(){const aj=S.aj,es=+aj.cantoEsp||1.5,desc=!!aj.descontar,corte=t
   $("#h-tab").textContent=all.length?`Estimación con tableros de ${fmt(TL)} × ${fmt(TA)} mm, refilados ${fmt(TR)} mm por borde (quedan ${fmt(TL-2*TR)} × ${fmt(TA-2*TR)} útiles), respetando la veta y ${fmt(TK)} mm por corte: ${tot} tablero${tot===1?"":"s"} en total, ${Math.round(ap*100)} % de aprovechamiento. El plano de corte final lo da el optimizador del taller.`
     +(nc.length?` Ojo: ${nc.map(([k,o])=>`${o.noCabe} pieza${o.noCabe>1?"s":""} de ${k}`).join(", ")} no caben en este tablero.`:""):"";
   $("#stats").innerHTML=`<span><b>${all.length}</b>piezas</span>`+[...m2].map(([k,v])=>{const o=opt.get(k);return`<span><b>${v.toFixed(2).replace(".",",")} m² · ${o.tableros} tablero${o.tableros===1?"":"s"}</b>${esc(k)}</span>`}).join("")+`<span><b>${[...ml.values()].reduce((s,v)=>s+v,0).toFixed(1).replace(".",",")} m</b>de tapacanto ${fmt(es)} mm</span>`;
-  const h=new Map(),gl=new Map();for(const a of R.mods)for(const m of a.g.muebles)for(const x of m.herrajes){if(x.barra_mm){const t=/alto/i.test(x.nombre)?"Perfil gola módulo alto":/aluminio C/i.test(x.nombre)?"Perfil gola de aluminio C":"Perfil gola de aluminio L";if(!gl.has(t))gl.set(t,[]);for(let i=0;i<x.cantidad;i++)gl.get(t).push(+x.largo_mm);continue}h.set(x.nombre,(h.get(x.nombre)||0)+x.cantidad)}
+  const h=new Map(),gl=new Map();for(const a of R.mods)for(const m of a.g.muebles)for(const x of m.herrajes){if(x.barra_mm){const t=/^Manilla gola/i.test(x.nombre)?"Manilla gola para aéreo":/alto/i.test(x.nombre)?"Perfil gola módulo alto":/aluminio C/i.test(x.nombre)?"Perfil gola de aluminio C":"Perfil gola de aluminio L";if(!gl.has(t))gl.set(t,[]);for(let i=0;i<x.cantidad;i++)gl.get(t).push(+x.largo_mm);continue}h.set(x.nombre,(h.get(x.nombre)||0)+x.cantidad)}
   /* lista de compra: las patas con y sin clip son las mismas y vienen en juegos de 4; las correderas vienen en pares;
      las bisagras normales se cuentan por unidad y en pares, y las de macro apertura casi siempre se venden sueltas */
   const pat=new Map(),fl=[],pl=(n,a,b)=>`${n} ${n===1?a:b}`;
@@ -2314,7 +2336,7 @@ function hints(){for(const a of R.mods){const els=[$("#hint-"+a.m.id),$(`#pop [d
   if(el&&a.n.tipo==="MC01"&&a.n.cj.dist==="esp"&&a.n.espInterior==="accesorio"){const n=a.n,c=n.cj,t=`Especiero con accesorio de metal (se compra aparte, va en la lista de materiales) y ${TIRADORES[n.tirador].nombre}: frente de ${fmt(c.fh)} mm (luz arriba ${fmt(n.luzSup)}) · sin armazón de melamina ni correderas · espacio para el accesorio: ${fmt(n.A-2*n.e)} mm de ancho, ${fmt(n.P-n.eF)} mm de fondo · fondo ${fmt(n.eF)} mm`;for(const x of els)x.textContent=t;continue}
   if(el&&a.n.tipo==="MC01"&&a.n.cj.dist==="esp"){const n=a.n,c=n.cj,t=`Especiero con ${TIRADORES[n.tirador].nombre}: frente de ${fmt(c.fh)} mm (luz arriba ${fmt(n.luzSup)}) · corredera telescópica de ${c.Lc/10} cm · armazón de ${fmt(c.bh)} mm de alto con ${CAJ.esp.bandejas} bandejas y barandas de ${CAJ.esp.baranda} mm · piezas de ${fmt(n.gaveta)} mm · fondo ${fmt(n.eF)} mm`;for(const x of els)x.textContent=t;continue}
   if(el&&a.n.sobre&&a.n.tipo==="MB01"){const n=a.n,q=n.sobre.tipo==="encimera"?"la encimera":"el lavaplatos",t=`Lleva ${q} encima, así que no lleva amarres arriba: la cubierta se apoya en los laterales y en el fondo. ${q[0].toUpperCase()+q.slice(1)} se dibuja solo para mostrar: no va al despiece ni a la lista de compra.`;for(const x of els)x.textContent=t;continue}
-  if(el&&a.n.tipo==="MC01"){const n=a.n,c=n.cj,t=(n.sobre?`Lleva ${n.sobre.tipo==="encimera"?"encimera":"lavaplatos"} encima: sin amarres arriba · `:"")+`${TIRADORES[n.tirador].nombre[0].toUpperCase()+TIRADORES[n.tirador].nombre.slice(1)}: `+(c.dist==="2+1"?`2 frentes de ${fmt(c.fs)} y 1 de ${fmt(c.fh)} mm`:`2 frentes de ${fmt(c.fh)} mm`)+` (luz arriba ${fmt(n.luzSup)}, entre cajones ${fmt(c.gap)}) · `+(c.Lc?`corredera ${n.corredera==="oculta"?"oculta":"telescópica"} de ${c.Lc/10} cm`+(n.corredera==="oculta"&&n.cortoOculta?` (cajón de ${fmt(c.Lc-n.cortoOculta)} mm)`:""):"no cabe corredera")+` · ${c.int?"cajones":"cajón"+(c.dist==="2+1"?" grande":"")} de ${fmt(c.bh)} mm de alto${c.int?` · cajón interior detrás del frente de arriba: frente de ${fmt(CAJ.dist["2i"].interior.alto)} mm, caja de ${fmt(CAJ.dist["2i"].interior.caja)} mm y corredera de ${c.int.Lc/10} cm`:""} · gavetas de ${fmt(n.gaveta)} mm · fondo ${fmt(n.eF)} mm`;for(const x of els)x.textContent=t;continue}if(el&&a.n.tipo==="MA01"){el.textContent=`A ${fmt(a.z)} mm del piso (cubierta a aéreo ${fmt(a.m.distAereo!=null&&a.m.distAereo!==""?+a.m.distAereo:+S.cub.distAereo||600)} mm) · ${TIR_AEREO[a.n.tirador]} · puerta de ${fmt(a.n.hPuerta)} mm${a.n.tirador==="largo"?`, baja ${AEREO.bajada} bajo la base`:""} · auto: ${a.n.bisAuto} bisagras por puerta · repisa ${fmt(a.n.profAuto)} mm · fondo ${fmt(a.n.eF)} mm`;for(const x of els)x.textContent=el.textContent;continue}if(el)el.textContent=`${TIRADORES[a.n.tirador].nombre[0].toUpperCase()+TIRADORES[a.n.tirador].nombre.slice(1)}: luz superior ${fmt(a.n.luzSup)} mm · puerta de ${fmt(a.n.hPuerta)} mm · auto: ${a.n.bisAuto} bisagras por puerta · repisa ${fmt(a.n.profAuto)} mm · fondo ${fmt(a.n.eF)} mm`;if(el)for(const x of els)x.textContent=el.textContent}
+  if(el&&a.n.tipo==="MC01"){const n=a.n,c=n.cj,t=(n.sobre?`Lleva ${n.sobre.tipo==="encimera"?"encimera":"lavaplatos"} encima: sin amarres arriba · `:"")+`${TIRADORES[n.tirador].nombre[0].toUpperCase()+TIRADORES[n.tirador].nombre.slice(1)}: `+(c.dist==="2+1"?`2 frentes de ${fmt(c.fs)} y 1 de ${fmt(c.fh)} mm`:`2 frentes de ${fmt(c.fh)} mm`)+` (luz arriba ${fmt(n.luzSup)}, entre cajones ${fmt(c.gap)}) · `+(c.Lc?`corredera ${n.corredera==="oculta"?"oculta":"telescópica"} de ${c.Lc/10} cm`+(n.corredera==="oculta"&&n.cortoOculta?` (cajón de ${fmt(c.Lc-n.cortoOculta)} mm)`:""):"no cabe corredera")+` · ${c.int?"cajones":"cajón"+(c.dist==="2+1"?" grande":"")} de ${fmt(c.bh)} mm de alto${c.int?` · cajón interior detrás del frente de arriba: frente de ${fmt(CAJ.dist["2i"].interior.alto)} mm, caja de ${fmt(CAJ.dist["2i"].interior.caja)} mm y corredera de ${c.int.Lc/10} cm`:""} · gavetas de ${fmt(n.gaveta)} mm · fondo ${fmt(n.eF)} mm`;for(const x of els)x.textContent=t;continue}if(el&&a.n.tipo==="MA01"){el.textContent=`A ${fmt(a.z)} mm del piso (cubierta a aéreo ${fmt(a.m.distAereo!=null&&a.m.distAereo!==""?+a.m.distAereo:+S.cub.distAereo||600)} mm) · ${a.n.sinManilla?"se abre desde abajo, sin tirador":TIR_AEREO[a.n.tirador]} · puerta de ${fmt(a.n.hPuerta)} mm${a.n.tirador==="largo"?`, baja ${AEREO.bajada} bajo la ${a.n.tapaInf?"tapa":"base"}`:""}${a.n.tapaInf?` · tapa abajo ${TAPA_INF.modos[a.n.tapaInf]}`:""} · auto: ${a.n.bisAuto} bisagras por puerta · repisa ${fmt(a.n.profAuto)} mm · fondo ${fmt(a.n.eF)} mm`;for(const x of els)x.textContent=el.textContent;continue}if(el)el.textContent=`${TIRADORES[a.n.tirador].nombre[0].toUpperCase()+TIRADORES[a.n.tirador].nombre.slice(1)}: luz superior ${fmt(a.n.luzSup)} mm · puerta de ${fmt(a.n.hPuerta)} mm · auto: ${a.n.bisAuto} bisagras por puerta · repisa ${fmt(a.n.profAuto)} mm · fondo ${fmt(a.n.eF)} mm`;if(el)for(const x of els)x.textContent=el.textContent}
   const nf=S.muebles.filter(m=>m.fondo!=null&&m.fondo!=="").length;$("#h-fondos").textContent=nf?`${nf} módulo${nf>1?"s":""} con fondo propio`:"Todos usan el fondo del proyecto";
   const cm=CUB[S.cub.mat]||CUB.cuarzo;$("#h-reg").textContent=`(tira de ${cm.reg[0]} × ${cm.reg[1]} mm: frente visible de ${cm.esp+cm.reg[1]} mm en lugar de ${cm.esp}; las puertas con tirador quedan a ${REG_LUZ} mm y las de chaflán y gola bajan ${REG_BAJA} mm más)`;
   const nt=S.muebles.filter(m=>m.tirador).length;$("#h-tiradores").textContent=nt?`${nt} módulo${nt>1?"s":""} con tirador propio`:"Todos usan el tirador del proyecto"}
@@ -2392,7 +2414,7 @@ function abrirPop(l,t,extra){if(!RADCTX)return;const k=RADCTX.k,w=R.PW[k],d=Obje
   $("#pop").hidden=false;const f=$("#pop input");if(f){f.focus({preventScroll:true});f.select()}}
 /* --- menú radial de edición: módulos, cubierta, huecos, volúmenes, puntos y zonas --- */
 const GRUPOS={
-  muebles:{col:["Color",["matCasco","matFrente"]],tap:["Tapas",["tapas"]],med:["Medidas",["cod","A","P","A2","P2","H"]],pos:["Posición",["pared","desde","x","y","rot"]],pue:["Puertas",["abierto","radio","esquina","bisagrasEn","tapaAncho","relleno","retorno","puertas","abre","bisManual","apertura"]],caj:["Cajones",["cajones","espInterior","corredera","gaveta","altoCajon"]],hor:["Horno",["horno","hornoAncho","hornoAlto","nichoAncho","nichoAlto","nichoFondo"]],tir:["Tirador y veta",["tirador","vetaFrente"]],
+  muebles:{col:["Color",["matCasco","matFrente"]],tap:["Tapas",["tapas","tapaInf"]],med:["Medidas",["cod","A","P","A2","P2","H"]],pos:["Posición",["pared","desde","x","y","rot"]],pue:["Puertas",["abierto","radio","esquina","bisagrasEn","tapaAncho","relleno","retorno","puertas","abre","bisManual","apertura"]],caj:["Cajones",["cajones","espInterior","corredera","gaveta","altoCajon"]],hor:["Horno",["horno","hornoAncho","hornoAlto","nichoAncho","nichoAlto","nichoFondo"]],tir:["Tirador y veta",["tirador","vetaFrente"]],
     int:["Repisas",["repisas","repInf","profRepisa"]],tor:["Torre",["uso","inferior","altoInf","electro","huecoHorno","huecoMicro","bandejas","puertas","abre","bisManual","apertura","corredera","gaveta","altoCajon"]],fon:["Fondo y patas",["fondo","patas"]],alt:["Altura",["distAereo"]],sob:["Lavaplatos o encimera",["sobre","lavAncho","lavFondo","lavAlto","encAncho","encFondo","encAlto"]],cam:["Campana",["campana","campAlto","campAncho","campProf"]]},
   huecos:{med:["Medidas",["ancho","alto","prof"]],pos:["Posición",["pared","desde","z"]],tipo:["Tipo",["tipo"]]},
   vol:{med:["Medidas",["ancho","prof","alto","sep"]],pos:["Posición",["pared","desde","z"]],tipo:["Tipo",["tipo"]]},
@@ -2418,6 +2440,9 @@ function nodosEdit(l,o){const run=k=>()=>accionEdit(k);
 /* tapas laterales en la tarjeta de cada módulo (menos los esquineros en L y diamante) */
 {const f0=F.muebles;F.muebles=o=>{const cs=f0(o);if(/^[LD]/.test(o.esquina||""))return cs;const i=cs.findIndex(c=>c[0]==="fondo");
   cs.splice(i<0?cs.length:i,0,["tapas","s",o.tipo==="MT01"?"Lateral a techo (piso a techo)":"Tapas laterales",[["","Sin "+(o.tipo==="MT01"?"lateral":"tapas")],["izq","Izquierda"],["der","Derecha"],["ambas","Ambos lados"]]]);return cs}}
+/* tapa de abajo en la tarjeta de los aéreos (menos esquineros en L y diamante, repisas abiertas y módulo con campana) */
+{const f0=F.muebles;F.muebles=o=>{const cs=f0(o);if(o.tipo!=="MA01"||/^[LD]/.test(o.esquina||"")||o.abierto==="izq"||o.abierto==="der"||o.campana==="si"||o.campana===true)return cs;
+  const i=cs.findIndex(c=>c[0]==="tapas");cs.splice(i<0?cs.length:i+1,0,["tapaInf","s","Tapa abajo",[["","Sin tapa abajo"],["completa","Completa: hasta el frente de las puertas"],["interna","Interna: fondo del módulo, la puerta la tapa"],["menos2","2 cm más corta: abrir con los dedos"],["perfil","3 cm más corta, con perfil de aluminio"]]]);return cs}}
 {const f1=F.muebles;F.muebles=o=>{const cp=colProy(S,o.tipo);return[...f1(o),["matCasco","c","Color del casco",cp.casco],["matFrente","c","Color de puertas y frentes",cp.frente]]}}
 function camposDe(l,o,names){const all=typeof F[l]==="function"?F[l](o):F[l];
   return names.map(n=>all.find(c=>c[0]===n)).filter(Boolean).filter(([f])=>!(l==="huecos"&&((f==="prof"&&o.tipo!=="nicho")||(f==="z"&&(o.tipo==="puerta"||o.tipo==="vano"))))&&!(l==="vol"&&f==="sep"&&o.tipo!=="columna"))}
@@ -2711,10 +2736,12 @@ function instruccionesIA(conAdornos){if(!R)return"";const E=S.esp,C={...CUB0,...
       return fr.join("|")===ca.join("|")?`frentes y cascos ${fr.map(descMel).join(" y ")}`:`frentes (puertas y cajones) ${fr.map(descMel).join(" y ")}; cascos (costados e interior) ${ca.map(descMel).join(" y ")}`},
     hayT=mods.some(a=>a.n.tipo==="MT01"),cB=colG(a=>a.n.tipo!=="MA01"),cA=colG(a=>a.n.tipo==="MA01");
   if(cB&&cA&&cB===cA)L.push(`- Todos los muebles: ${cB}.`);else{if(cB)L.push(`- Muebles bajos${hayT?" y torres":""}: ${cB}.`);if(cA)L.push(`- Muebles aéreos: ${cA}.`)}
-  const golaT=`sin tiradores, con perfil gola de aluminio ${S.aj.golaCol==="negro"?"negro":"color aluminio"} (canal horizontal para tomar puertas y cajones)`,TX={gola:golaT,asa:"con tiradores de barra",chaflan:"sin tiradores, con el canto de arriba en chaflán para tomar la puerta",largo:"sin tiradores: la puerta baja un poco más que el mueble para abrirla desde abajo"};
-  const tirG=(f,nom)=>{const ts=[...new Set(mods.filter(f).map(a=>a.n.tirador))].filter(t=>TX[t]);return ts.length?`${nom} ${ts.map(t=>TX[t]).join(" o ")}`:""};
+  const golaT=`sin tiradores, con perfil gola de aluminio ${S.aj.golaCol==="negro"?"negro":"color aluminio"} (canal horizontal para tomar puertas y cajones)`,TX={gola:golaT,asa:"con tiradores de barra",chaflan:"sin tiradores, con el canto de arriba en chaflán para tomar la puerta",largo:"sin tiradores: la puerta baja un poco más que el mueble para abrirla desde abajo",tapa_menos2:"sin tiradores: bajo la puerta hay un hueco angosto para abrirla con los dedos desde abajo",tapa_perfil:"sin tiradores: bajo la puerta hay una manilla gola de aluminio para abrirla desde abajo"};
+  const tirG=(f,nom)=>{const ts=[...new Set(mods.filter(f).map(a=>a.n.sinManilla?"tapa_"+a.n.tapaInf:a.n.tirador))].filter(t=>TX[t]);return ts.length?`${nom} ${ts.map(t=>TX[t]).join(" o ")}`:""};
   const esH=a=>a.n.tipo==="MC01"&&String(a.m.cajones)==="horno",tx=[tirG(a=>a.n.tipo!=="MA01"&&!esH(a)&&(a.n.puertas||a.n.tipo==="MC01"),"bajos"),tirG(esH,"cajón del horno"),tirG(a=>a.n.tipo==="MA01"&&a.n.puertas,"aéreos")].filter(Boolean);
   if(tx.length)L.push(`- Apertura: ${tx.join("; ")}.`);
+  {const ti=[...new Set(mods.filter(a=>a.n.tipo==="MA01"&&a.n.tapaInf).map(a=>a.n.tapaInf))];
+    if(ti.length)L.push(`- Bajo los muebles aéreos va una tapa del mismo color de las puertas${ti.length===1&&ti[0]==="completa"?" que llega hasta el frente de las puertas":ti.includes("completa")?"":", detrás de la línea de las puertas (de frente no se ve)"}.`)}
   if(C.on){const cc=cubDe(C.color),M=CUB[C.mat]||CUB.cuarzo,col=cc?`${cc.c||cc.n} de ${cc.m||""}`.replace(/ de $/,""):String(C.color||"").trim()||(CUBCOL[C.col]||CUBCOL.blanco).n,dc=cc?descColor(cc.h,false):"";
     L.push(`- Cubierta: ${M.n.toLowerCase()} ${col}${dc?`, color ${dc}`:""}, de ${M.esp} mm de espesor y canto recto${C.regrueso?`, con regrueso de ${fmt(+C.anchoReg||60)} mm al frente`:""}. Respeta el dibujo o las vetas que se ven.`);
     L.push(C.resp==="bajo"?`- Respaldo: solo un respaldo bajo de ${fmt(+C.altoResp||60)} mm del mismo material de la cubierta. Sobre él la pared queda pintada: no agregues cerámica, azulejos ni revestimiento.`:C.resp&&C.resp!=="no"?`- Respaldo de ${fmt(+C.altoResp||60)} mm del mismo material de la cubierta.`:"- Sin respaldo: la pared queda pintada sobre la cubierta, sin cerámica ni revestimiento.")}
