@@ -152,6 +152,8 @@ table.t small{display:block;color:var(--muted);font-size:13px}
           <span id="ni-campos" style="display:contents"></span>
           <label class="c">Cantidad<span class="h" id="ni-por">planchas</span><input class="in num" id="ni-cant" inputmode="decimal"></label>
           <label class="c">Precio unitario<span class="h">Opcional, con IVA</span><input class="in num" id="ni-p" inputmode="numeric" placeholder="$"></label>
+          <label class="c" data-tc="ni" hidden>Rollos<span class="h">Los metros se reparten entre ellos</span><input class="in num" id="ni-rollos" value="1" inputmode="numeric"></label>
+          <label class="c" data-tc="ni" hidden>Ancho del tapacanto<span class="h">mm</span><input class="in num" id="ni-ancho" value="22" inputmode="numeric"></label>
         </div>
         <p class="peq" id="ni-ver" style="margin:10px 0 0"></p>
         <div class="fila" style="margin-top:10px"><button class="btn pri" type="button" id="ni-ok">Agregar al inventario</button><span class="mut peq" id="ni-msg" role="status"></span></div>
@@ -160,6 +162,9 @@ table.t small{display:block;color:var(--muted);font-size:13px}
       <div class="fila" style="margin-bottom:12px"><input class="in" id="s-buscar" type="search" placeholder="Buscar en el inventario" style="max-width:340px">
         <label class="fila peq" style="gap:6px"><input type="checkbox" id="s-cero"> Mostrar los que están en cero</label><span class="peq" id="s-est" role="status" style="margin-left:auto"></span></div>
       <div class="tw card" style="padding:8px 14px"><table class="t" id="t-stock"><thead><tr><th>Material</th><th class="n">Hay</th><th class="n">Reservado</th><th class="n">Disponible</th><th class="n">Precio</th><th class="n">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
+      <h2 style="font-size:26px;margin:22px 0 6px">Sobrantes de plancha</h2>
+      <p class="mut peq" style="margin:0 0 10px">Los trozos que quedan al cortar. Se guardan, se etiquetan y se usan desde el optimizador; no cuentan como planchas en el inventario.</p>
+      <div class="tw card" style="padding:8px 14px"><table class="t" id="t-sobr"><thead><tr><th>Material</th><th class="n">Sobrantes</th><th>Medidas (mm) · código · ubicación</th></tr></thead><tbody></tbody></table></div>
       <p class="mut peq">«Reservado» es lo que necesitan los proyectos aceptados que todavía no pasan a fabricación. Al pasar un proyecto a <b>En fabricación</b> en el cotizador, sus materiales se descuentan de «Hay».</p>
     </section>
 
@@ -196,6 +201,8 @@ table.t small{display:block;color:var(--muted);font-size:13px}
             <label class="c">Cantidad<span class="h" id="nc-por">planchas</span><input class="in num" id="nc-cant" inputmode="decimal"></label>
             <label class="c">Precio unitario<span class="h">Con IVA, como en la boleta</span><input class="in num" id="nc-p" inputmode="numeric" placeholder="$"></label>
             <label class="c" style="grid-column:span 2">Características<span class="h">Marca, modelo, medida u otro dato del producto</span><input class="in" id="nc-car"></label>
+            <label class="c" data-tc="nc" hidden>Rollos<span class="h">Los metros se reparten entre ellos</span><input class="in num" id="nc-rollos" value="1" inputmode="numeric"></label>
+            <label class="c" data-tc="nc" hidden>Ancho del tapacanto<span class="h">mm</span><input class="in num" id="nc-ancho" value="22" inputmode="numeric"></label>
           </div>
           <p class="peq" id="nc-ver" style="margin:10px 0 0"></p>
           <div class="fila" style="margin-top:8px"><button class="btn" type="button" id="nc-add">+ Agregar a la compra</button><span class="mut peq" id="nc-msg2" role="status"></span></div>
@@ -228,7 +235,7 @@ const hora = t => t ? new Date(t).toLocaleString('es-CL', { day: 'numeric', mont
 const cant = (v, u) => `${fmt(v, 2)}${u ? ' ' + plural(u, v) : ''}`;
 const plural = (u, v) => Math.abs(+v - 1) < 1e-9 ? u : ({ plancha: 'planchas', metro: 'metros', 'metro lineal': 'metros lineales', par: 'pares', unidad: 'unidades', rollo: 'rollos', perfil: 'perfiles' }[u] || u);
 const yo = () => (N.usuario && N.usuario.email) || '';
-let DB = null, INV = new Map(), PRECIOS = new Map(), COTS = [], COMPRAS = [], MOVS = [], VISTA = 'stock';
+let DB = null, INV = new Map(), PRECIOS = new Map(), COTS = [], COMPRAS = [], MOVS = [], ROLLOS = [], SOBR = [], VISTA = 'stock';
 
 /* ---------- datos ---------- */
 function escuchar(col, ord, lim, fn){
@@ -252,7 +259,7 @@ $('#ni-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
 $('#ni-tipo').addEventListener('change', () => formNI.poner($('#ni-tipo').value, {}));
 function verNI(){
   const t = formNI.tipo, f = formNI.leer(), a = armar(t, f), ya = INV.get(a.clave), falta = faltaForm(t, f);
-  $('#ni-por').textContent = plural(a.unidad, 2);
+  $('#ni-por').textContent = plural(a.unidad, 2); $$('[data-tc="ni"]').forEach(x => { x.hidden = t !== 'canto'; });
   if (!$('#ni-p').value && refPrecio(a.clave)) $('#ni-p').placeholder = fmt(refPrecio(a.clave), 0); else $('#ni-p').placeholder = '$';
   $('#ni-ver').innerHTML = falta ? `<span class="mut">${esc(falta)}</span>` : `Queda como <b>${esc(a.nombre)}</b>${ya ? ` · ya hay ${esc(cant(ya.cant, a.unidad))}, se suma` : ''}.`;
 }
@@ -263,7 +270,8 @@ $('#ni-ok').addEventListener('click', async () => {
   if (!(n > 0)){ m.textContent = 'Falta la cantidad.'; $('#ni-cant').focus(); return; }
   if (t === 'melamina' && !f.color){ m.textContent = 'Elige el color de la melamina.'; return; }
   const b = $('#ni-ok'); b.disabled = true;
-  try { await S.mover(DB, [{ ...a, tipo: t, f, cant: n, precio: p }], { tipo: 'ajuste', nota: 'Carga inicial del inventario' }, yo());
+  const tc = t === 'canto' ? { rollos: Math.max(1, Math.round(num($('#ni-rollos').value) || 1)), ancho: num($('#ni-ancho').value) || 22 } : {};
+  try { await S.mover(DB, [{ ...a, tipo: t, f, cant: n, precio: p, ...tc }], { tipo: 'ajuste', nombre: 'Carga inicial', nota: 'Carga inicial del inventario' }, yo());
     m.textContent = `Agregado: ${cant(n, a.unidad)} de ${a.nombre}.`; $('#ni-cant').value = ''; $('#ni-p').value = ''; verNI(); $('#ni-cant').focus(); }
   catch(err){ m.textContent = 'No se pudo guardar: ' + N.errorNube(err); }
   finally { b.disabled = false; }
@@ -279,8 +287,11 @@ function pintarStock(){
     const g = items.filter(i => tipoDe(i) === t).sort((a, b) => String(a.nombre).localeCompare(b.nombre, 'es', { numeric: true })); if (!g.length) continue;
     h += `<tr class="grupo"><td colspan="7">${t === 'otro' ? 'Otros' : esc(titulo)}</td></tr>` + g.map(i => {
       const r = res.get(i.clave), rv = r ? r.cant : 0, disp = (+i.cant || 0) - rv, pr = +i.precio || refPrecio(i.clave), v = Math.max(0, +i.cant || 0) * pr; valor += v;
+      const rs = t === 'canto' ? ROLLOS.filter(x => +x.m > 0.05 && S.claveDeRollo(x).clave === i.clave).sort((a, b) => String(a.cod).localeCompare(b.cod, 'es', { numeric: true })) : [];
+      const sumR = Math.round(rs.reduce((s2, x) => s2 + +x.m, 0) * 10) / 10, desfase = rs.length && Math.abs(sumR - (+i.cant || 0)) > 0.15;
       return `<tr data-k="${esc(i.clave)}">
-        <td>${esc(i.nombre)}<small>${esc(i.unidad)}${r ? ' · reservado para ' + r.proyectos.map(p => p.numero ? 'N° ' + String(p.numero).padStart(4, '0') : p.nombre).join(', ') : ''}</small></td>
+        <td>${esc(i.nombre)}<small>${esc(i.unidad)}${r ? ' · reservado para ' + r.proyectos.map(p => p.numero ? 'N° ' + String(p.numero).padStart(4, '0') : p.nombre).join(', ') : ''}</small>
+          ${rs.length ? `<small>Rollos: ${rs.map(x => `${esc(x.cod)} ${fmt(x.m)} m`).join(' · ')}</small>` : ''}${desfase ? `<small class="neg">Los rollos suman ${fmt(sumR)} m; revisa los rollos en el optimizador o ajusta el total.</small>` : ''}</td>
         <td class="n pr">${i.soloReserva ? '<span class="mut">0</span>' : `<input class="in num" data-hay value="${fmt(i.cant, 2)}" inputmode="decimal" aria-label="Cantidad de ${esc(i.nombre)}">`}</td>
         <td class="n">${rv ? fmt(rv, 2) : ''}</td>
         <td class="n ${disp < -1e-9 ? 'neg' : ''}">${fmt(disp, 2)}</td>
@@ -290,6 +301,12 @@ function pintarStock(){
     }).join('');
   }
   $('#t-stock tbody').innerHTML = h || `<tr><td colspan="7" class="mut">${INV.size ? 'Nada con ese filtro.' : 'El inventario está vacío. Agrega arriba lo que ya tienen en el taller.'}</td></tr>`;
+  /* sobrantes disponibles, por material y espesor */
+  const gs = new Map();
+  for (const x of SOBR.filter(x => x.estado === 'disponible' && (!q || norm(x.mat).includes(q)))){ const k = norm(x.mat) + '|' + x.E; if (!gs.has(k)) gs.set(k, []); gs.get(k).push(x); }
+  $('#t-sobr tbody').innerHTML = gs.size ? [...gs.values()].sort((a, b) => norm(a[0].mat).localeCompare(norm(b[0].mat))).map(xs => `<tr><td>${esc(xs[0].mat)} ${fmt(xs[0].E)} mm</td><td class="n">${xs.length}</td>
+      <td class="peq">${xs.sort((a, b) => b.L * b.A - a.L * a.A).map(x => `<span style="white-space:nowrap">${fmt(x.L)} × ${fmt(x.A)} · <b>${esc(x.cod)}</b>${x.ubic ? ' · ' + esc(x.ubic) : ''}</span>`).join('<br>')}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="mut">No hay sobrantes disponibles.</td></tr>';
   const neg = [...INV.values()].filter(i => +i.cant < -1e-9).length;
   $('#s-res').innerHTML = `<span>Valor del inventario <b>${peso(valor)}</b></span><span class="mut">${INV.size} materiales</span>${neg ? `<span class="neg">${neg} en negativo: se usaron sin estar en el inventario</span>` : ''}`;
 }
@@ -351,7 +368,8 @@ $('#l-compra').addEventListener('click', () => {
   if (NC.lineas.length && !confirm('La compra que estás armando ya tiene materiales. ¿Agregar los de la lista?')) return;
   for (const r of rs){
     const ex = NC.lineas.find(l => l.clave === r.clave);
-    if (ex) ex.cant = Math.max(ex.cant, r.comprar); else NC.lineas.push({ clave: r.clave, tipo: r.tipo || tipoDe(r), f: r.f || inferir(r)[1], cat: r.cat, nombre: r.nombre, unidad: r.unidad, cant: r.comprar, precio: refPrecio(r.clave), car: '' });
+    if (ex) ex.cant = Math.max(ex.cant, r.comprar); else NC.lineas.push({ clave: r.clave, tipo: r.tipo || tipoDe(r), f: r.f || inferir(r)[1], cat: r.cat, nombre: r.nombre, unidad: r.unidad, cant: r.comprar, precio: refPrecio(r.clave), car: '',
+      ...(String(r.clave).startsWith('canto|') ? { rollos: 1, ancho: 22 } : {}) });
   }
   verVista('compras'); $('#nc-msg').textContent = 'Revisa las cantidades y escribe el precio que pagaste en cada material.';
 });
@@ -365,7 +383,7 @@ $('#nc-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
 $('#nc-tipo').addEventListener('change', () => formNC.poner($('#nc-tipo').value, {}));
 function verNC(){
   const t = formNC.tipo, f = formNC.leer(), a = armar(t, f), falta = faltaForm(t, f), pr = refPrecio(a.clave);
-  $('#nc-por').textContent = plural(a.unidad, 2);
+  $('#nc-por').textContent = plural(a.unidad, 2); $$('[data-tc="nc"]').forEach(x => { x.hidden = t !== 'canto'; });
   $('#nc-ver').innerHTML = falta ? `<span class="mut">${esc(falta)}</span>` : `<b>${esc(a.nombre)}</b>${pr ? ` · en la lista de precios: ${peso(pr)} por ${esc(a.unidad)}` : ''}${INV.get(a.clave) ? ` · en el taller: ${esc(cant(INV.get(a.clave).cant, a.unidad))}` : ''}`;
 }
 $('#nc-card').addEventListener('input', e => { if (e.target.id === 'nc-cant' || e.target.id === 'nc-p') verNC(); });
@@ -375,14 +393,15 @@ $('#nc-add').addEventListener('click', () => {
   if (t === 'melamina' && !f.color){ m.textContent = 'Elige el color de la melamina.'; return; }
   if (!(n > 0)){ m.textContent = 'Falta la cantidad.'; $('#nc-cant').focus(); return; }
   const ex = NC.lineas.find(l => l.clave === a.clave);
-  if (ex){ ex.cant += n; if (p > 0) ex.precio = p; } else NC.lineas.push({ clave: a.clave, tipo: t, f: copia(f), cat: a.cat, nombre: a.nombre, unidad: a.unidad, cant: n, precio: p || refPrecio(a.clave), car: $('#nc-car').value.trim() });
+  const tc = t === 'canto' ? { rollos: Math.max(1, Math.round(num($('#nc-rollos').value) || 1)), ancho: num($('#nc-ancho').value) || 22 } : {};
+  if (ex){ ex.cant += n; if (p > 0) ex.precio = p; if (tc.rollos) ex.rollos = (+ex.rollos || 1) + tc.rollos; } else NC.lineas.push({ clave: a.clave, tipo: t, f: copia(f), cat: a.cat, nombre: a.nombre, unidad: a.unidad, cant: n, precio: p || refPrecio(a.clave), car: $('#nc-car').value.trim(), ...tc });
   m.textContent = `Agregado: ${a.nombre}.`; $('#nc-cant').value = ''; $('#nc-p').value = ''; $('#nc-car').value = ''; pintarNC(); $('#nc-cant').focus();
 });
 $('#nc-p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#nc-add').click(); });
 function pintarNC(){
   const tot = NC.lineas.reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
   $('#t-nc tbody').innerHTML = NC.lineas.length ? NC.lineas.map((l, i) => `<tr data-i="${i}"${!(+l.precio > 0) ? ' class="falta"' : ''}>
-      <td>${esc(l.nombre)}<small>${esc(l.unidad)}</small></td>
+      <td>${esc(l.nombre)}<small>${esc(l.unidad)}${l.rollos ? ` · ${l.rollos} rollo${l.rollos > 1 ? 's' : ''} de ${fmt(l.ancho || 22)} mm de ancho` : ''}</small></td>
       <td class="n ct"><input class="in num" data-f="cant" value="${fmt(l.cant, 2)}" inputmode="decimal"></td>
       <td class="n pr"><input class="in num" data-f="precio" value="${+l.precio ? fmt(l.precio, 0) : ''}" inputmode="numeric" placeholder="$"></td>
       <td><input class="in" data-f="car" value="${esc(l.car || '')}" placeholder="Opcional"></td>
@@ -407,7 +426,8 @@ $('#nc-ok').addEventListener('click', async () => {
   try {
     const ref = DB.collection('compras').doc(), ahora = Date.now(), quien = yo();
     const compra = copia({ fecha: $('#nc-fecha').value || hoyISO(), proveedor: $('#nc-prov').value.trim(), documento: $('#nc-doc').value.trim(), nota: $('#nc-nota').value.trim(),
-      lineas: ls.map(l => ({ clave: l.clave, tipo: l.tipo, f: l.f, cat: l.cat, nombre: l.nombre, unidad: l.unidad, cant: +l.cant, precio: Math.round(+l.precio || 0), car: l.car || '' })),
+      lineas: ls.map(l => ({ clave: l.clave, tipo: l.tipo, f: l.f, cat: l.cat, nombre: l.nombre, unidad: l.unidad, cant: +l.cant, precio: Math.round(+l.precio || 0), car: l.car || '',
+        ...(String(l.clave).startsWith('canto|') ? { rollos: +l.rollos || 1, ancho: +l.ancho || 22 } : {}) })),
       total: Math.round(ls.reduce((s, l) => s + (+l.cant) * (+l.precio || 0), 0)), creada: ahora, por: quien, anulada: false });
     await ref.set(compra);
     await S.mover(DB, compra.lineas, { tipo: 'compra', id: ref.id, nombre: [compra.proveedor, compra.documento].filter(Boolean).join(' · ') || 'Compra' }, quien);
@@ -443,12 +463,12 @@ $('#l-compras').addEventListener('click', async e => {
 });
 
 /* ---------- movimientos ---------- */
-const MOTIVO = { compra: 'Compra', fabricacion: 'Fabricación', devolucion: 'Devuelto', ajuste: 'Ajuste' };
+const MOTIVO = { compra: 'Compra', fabricacion: 'Fabricación', devolucion: 'Devuelto', ajuste: 'Ajuste', optimizador: 'Rollos en el optimizador' };
 function pintarMovs(){
   const q = norm($('#m-buscar').value), ls = MOVS.filter(m => !q || norm([m.nombre, m.ref && m.ref.nombre, m.ref && m.ref.numero, m.nota].join(' ')).includes(q));
   $('#t-movs tbody').innerHTML = ls.length ? ls.map(m => `<tr><td class="mut peq" style="white-space:nowrap">${esc(hora(m.fecha))}</td><td>${esc(m.nombre)}<small>${esc(m.unidad)}</small></td>
       <td class="n sign ${m.cant < 0 ? 'neg' : 'pos'}">${m.cant > 0 ? '+' : ''}${fmt(m.cant, 2)}</td><td class="n">${fmt(m.despues, 2)}</td>
-      <td>${esc(MOTIVO[m.tipo] || m.tipo)}${m.ref && (m.ref.numero || m.ref.nombre) ? ' · ' + esc(m.ref.numero ? 'N° ' + String(m.ref.numero).padStart(4, '0') + ' ' + (m.ref.nombre || '') : m.ref.nombre) : ''}${m.nota && m.tipo === 'ajuste' ? `<small>${esc(m.nota)}</small>` : ''}</td>
+      <td>${esc(MOTIVO[m.tipo] || m.tipo)}${m.ref && (m.ref.numero || m.ref.nombre) ? ' · ' + esc(m.ref.numero ? 'N° ' + String(m.ref.numero).padStart(4, '0') + ' ' + (m.ref.nombre || '') : m.ref.nombre) : ''}${m.nota && m.tipo === 'ajuste' ? `<small>${esc(m.nota)}</small>` : ''}${Array.isArray(m.rollos) && m.rollos.length ? `<small>Rollos: ${m.rollos.map(x => `${esc(x.cod)} ${x.m > 0 ? '+' : ''}${fmt(x.m)} m`).join(' · ')}</small>` : ''}</td>
       <td class="mut peq">${esc(String(m.por || '').split('@')[0])}</td></tr>`).join('')
     : '<tr><td colspan="6" class="mut">Sin movimientos todavía.</td></tr>';
 }
@@ -468,6 +488,8 @@ async function arrancar(){
   escuchar('cotizaciones', 'actualizada', 300, ds => { COTS = ds; });
   escuchar('compras', 'creada', 100, ds => { COMPRAS = ds; });
   escuchar('movimientos', 'fecha', 300, ds => { MOVS = ds; });
+  escuchar('rollos', null, null, ds => { ROLLOS = ds; });
+  escuchar('sobrantes', null, null, ds => { SOBR = ds; });
   const v = (location.hash || '').slice(1); verVista(['stock', 'lista', 'compras', 'movs'].includes(v) ? v : 'stock');
 }
 N.nube().then(() => { const antes = N.usuario ? N.usuario.uid : null; N.alCambiar(u => { if ((u ? u.uid : null) !== antes) location.reload(); }); }).catch(() => {});

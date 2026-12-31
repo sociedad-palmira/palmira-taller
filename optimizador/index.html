@@ -422,7 +422,7 @@ a.chipbtn{color:inherit;text-decoration:none}
         <div class="card-head"><h2 id="iniInvT">Inventario</h2></div>
         <div class="ini-inv" id="iniInv"></div>
       </section>
-      <p class="hint">Los proyectos de SketchUp se comparten entre los equipos que entran con la cuenta del taller. Los trabajos manuales y el inventario, por ahora, quedan guardados solo en este equipo. <button type="button" class="linklike" id="iniEjemplo">Abrir el proyecto de ejemplo</button></p>
+      <p class="hint">Los proyectos de SketchUp se comparten entre los equipos que entran con la cuenta del taller. Los trabajos manuales quedan guardados solo en este equipo; los sobrantes y los rollos de tapacanto se comparten con el inventario del taller. <button type="button" class="linklike" id="iniEjemplo">Abrir el proyecto de ejemplo</button></p>
     </section>
     <section class="work" aria-label="Dimensionado">
       <nav class="tabs" id="tabs" aria-label="Tableros"></nav>
@@ -585,7 +585,7 @@ a.chipbtn{color:inherit;text-decoration:none}
     <section class="sob-sec" aria-labelledby="sobInvT">
       <h4 id="sobInvT">Inventario</h4>
       <div class="jlist" id="sobInv"></div>
-      <p class="hint">Por ahora, el inventario queda guardado solo en este equipo.</p>
+      <p class="hint" data-inv-nota>Sin la cuenta del taller, los sobrantes quedan guardados solo en este equipo.</p>
     </section>
     <button class="btn btn-quiet" id="sobClose" type="button">Cerrar</button>
   </div>
@@ -598,6 +598,7 @@ a.chipbtn{color:inherit;text-decoration:none}
     <section class="sob-sec" id="tcUsarBox" aria-labelledby="tcUsarT">
       <h4 id="tcUsarT">Para este trabajo</h4>
       <p class="hint">Cuando enchapes, descuenta del rollo lo que se usó. Los metros calculados incluyen 5 cm extra por lado; puedes corregirlos antes de descontar.</p>
+      <p class="hint">Ojo: los proyectos que pasan a «En fabricación» en el cotizador ya descuentan su tapacanto de los rollos. Usa «Descontar» solo para trabajos que no vienen de una cotización.</p>
       <div class="jlist" id="tcUsar"></div>
     </section>
     <section class="sob-sec" aria-labelledby="tcAddT">
@@ -617,7 +618,7 @@ a.chipbtn{color:inherit;text-decoration:none}
     <section class="sob-sec" aria-labelledby="tcInvT">
       <h4 id="tcInvT">Inventario</h4>
       <div class="jlist" id="tcInv"></div>
-      <p class="hint">Por ahora, el inventario queda guardado solo en este equipo.</p>
+      <p class="hint" data-inv-nota>Sin la cuenta del taller, los rollos quedan guardados solo en este equipo.</p>
     </section>
     <button class="btn btn-quiet" id="tcClose" type="button">Cerrar</button>
   </div>
@@ -3041,6 +3042,9 @@ var qrcode = function() {
     return qrcode;
 }));
 </script>
+<script src="../comun/cantidades.js"></script>
+<script src="../comun/materiales.js"></script>
+<script src="../comun/stock.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -4554,8 +4558,8 @@ $('#edSend').addEventListener('click', () => {
 /* ---------- Sobrantes ---------- */
 const SKEY = 'palmira-taller:sobrantes';
 let SOBR = leer(SKEY, []), etqSobr = null, RESTOS = [];
-const guardarSobr = () => guardar(SKEY, SOBR);
-function nuevoCodigoS(){ const n = (leer('palmira-taller:contador-s', 0) | 0) + 1; guardar('palmira-taller:contador-s', n); return 'S-' + String(n).padStart(3, '0'); }
+const guardarSobr = () => { guardar(SKEY, SOBR); subirInv('sobrantes'); };
+function nuevoCodigoS(){ const mx = SOBR.reduce((m, x) => Math.max(m, +((/^S-(\d+)$/.exec(x.cod || '') || [0, 0])[1])), 0), n = Math.max(leer('palmira-taller:contador-s', 0) | 0, mx) + 1; guardar('palmira-taller:contador-s', n); return 'S-' + String(n).padStart(3, '0'); }
 function usarLista(){ return Object.keys(USO).map(id => ({ s: SOBR.find(x => x.id === id), trim: USO[id] })).filter(u => u.s && u.s.estado === 'disponible'); }
 function sobrantesParaProyecto(){
   if (!P || enInicio()) return [];
@@ -4718,11 +4722,11 @@ $('#sobForm').addEventListener('submit', e => {
 /* ---------- Inventario de tapacanto (rollos) ---------- */
 const RKEY = 'palmira-taller:rollos';
 let ROLLOS = leer(RKEY, []), etqRollo = null;
-const guardarRollos = () => guardar(RKEY, ROLLOS);
+const guardarRollos = () => { guardar(RKEY, ROLLOS); subirInv('rollos'); };
 const fmtM = m => `${fmt(m)} m`;
 const fmtE = n => Number(Math.round(n * 100) / 100).toLocaleString('es-CL'); // espesor de canto: 0,45
 const r1 = m => Math.round(m * 10) / 10;
-function nuevoCodigoC(){ const n = (leer('palmira-taller:contador-c', 0) | 0) + 1; guardar('palmira-taller:contador-c', n); return 'C-' + String(n).padStart(3, '0'); }
+function nuevoCodigoC(){ const mx = ROLLOS.reduce((m, x) => Math.max(m, +((/^C-(\d+)$/.exec(x.cod || '') || [0, 0])[1])), 0), n = Math.max(leer('palmira-taller:contador-c', 0) | 0, mx) + 1; guardar('palmira-taller:contador-c', n); return 'C-' + String(n).padStart(3, '0'); }
 const mismoEsp = (a, b) => !(num(b) > 0) || Math.abs(num(a) - num(b)) < 0.01;
 // Rollos con metros que sirven para un tapacanto (mismo nombre y espesor)
 function rollosPara(nombre, e){
@@ -4878,6 +4882,73 @@ $('#tcForm').addEventListener('submit', e => {
   renderTapacantos(); renderAlerts();
   imprimirRollo(r);
 });
+
+/* ---------- Sobrantes y rollos compartidos con el inventario del taller ----------
+   Con la cuenta del taller, SOBR y ROLLOS son la copia de las colecciones sobrantes/ y rollos/ de la base: todos los equipos
+   ven lo mismo y el inventario de la página los muestra. Cada cambio local se sube (solo lo que cambió) y lo que cambian otros
+   equipos llega por onSnapshot. Los cambios de metros de un rollo pasan al total de ese tapacanto en el inventario.
+   La primera vez, cada equipo sube los sobrantes y rollos que tenía guardados solo en él. Sin cuenta, todo sigue local. */
+var INVC = { db: null, sob: null, rol: null, cortes: [] };   // var: guardarSobr puede correr antes de esta línea
+const KMIG = 'palmira-taller:inv-compartido';
+function notaInv(){ $$('[data-inv-nota]').forEach(p => { p.textContent = INVC.db ? 'Se comparte con el inventario del taller: lo ven todos los equipos que entran con la cuenta.' : (p.closest('#tcSheet') ? 'Sin la cuenta del taller, los rollos quedan guardados solo en este equipo.' : 'Sin la cuenta del taller, los sobrantes quedan guardados solo en este equipo.'); }); }
+async function subirInv(col){
+  if (!INVC) return;
+  const db = INVC.db, antes = col === 'sobrantes' ? INVC.sob : INVC.rol;
+  if (!db || !antes || !USUARIO) return;
+  const lista = col === 'sobrantes' ? SOBR : ROLLOS, ahora = new Map(lista.map(x => [x.id, x])), lote = db.batch(), deltas = new Map();
+  let n = 0;
+  const sumar = (r, d) => {
+    if (col !== 'rollos' || !window.PalmiraStock || Math.abs(d) < 0.05) return;
+    const a = PalmiraStock.claveDeRollo(r), o = deltas.get(a.clave) || { ...a, cant: 0, rollosCods: [] };
+    o.cant = Math.round((o.cant + d) * 10) / 10; o.rollosCods.push({ cod: r.cod, m: Math.round(d * 10) / 10 }); deltas.set(a.clave, o);
+  };
+  for (const [id, x] of ahora){
+    const j = JSON.stringify(x); if (antes.get(id) === j) continue;
+    const v = antes.has(id) ? JSON.parse(antes.get(id)) : null;
+    lote.set(db.collection(col).doc(id), JSON.parse(j)); antes.set(id, j); n++;
+    sumar(x, (+x.m || 0) - (v ? +v.m || 0 : 0));
+  }
+  for (const [id, j] of [...antes]) if (!ahora.has(id)){ lote.delete(db.collection(col).doc(id)); antes.delete(id); n++; const v = JSON.parse(j); sumar(v, -(+v.m || 0)); }
+  if (!n) return;
+  try {
+    await lote.commit();
+    const ds = [...deltas.values()].filter(o => Math.abs(o.cant) >= 0.05);
+    if (ds.length) await PalmiraStock.mover(db, ds.map(o => ({ ...o, precio: 0 })), { tipo: 'optimizador', nombre: P && !enInicio() ? P.nombre : 'Optimizador', nota: 'Rollos de tapacanto en el optimizador' }, (USUARIO && USUARIO.email) || '', { sinRollos: true });
+  } catch(e){ console.error(e); toast('No se pudo guardar en el inventario del taller: ' + errorNube(e)); }
+}
+function refrescarInv(){
+  if (!$('#sobSheet').hidden) renderSobrantes();
+  if (!$('#tcSheet').hidden) renderTapacantos();
+  try { renderAlerts(); } catch(_){}
+  refrescarInicio(); notaInv();
+}
+async function iniciarInvCompartido(db){
+  if (INVC.db) return;
+  try {
+    const [qs, qr] = await Promise.all([db.collection('sobrantes').get(), db.collection('rollos').get()]);
+    const nS = qs.docs.map(d => ({ ...d.data(), id: d.id })), nR = qr.docs.map(d => ({ ...d.data(), id: d.id }));
+    INVC.db = db; INVC.sob = new Map(nS.map(x => [x.id, JSON.stringify(x)])); INVC.rol = new Map(nR.map(x => [x.id, JSON.stringify(x)]));
+    const migrado = leer(KMIG, false), iS = new Set(nS.map(x => x.id)), iR = new Set(nR.map(x => x.id));
+    const locS = migrado ? [] : SOBR.filter(x => x && x.id && !iS.has(x.id)), locR = migrado ? [] : ROLLOS.filter(x => x && x.id && !iR.has(x.id));
+    SOBR = nS.concat(locS); ROLLOS = nR.concat(locR);
+    /* un código que ya usa otro equipo cambia al siguiente libre, para que no haya dos etiquetas iguales */
+    const renombrados = [];
+    for (const [loc, nub, nuevo] of [[locS, nS, nuevoCodigoS], [locR, nR, nuevoCodigoC]]){ const usados = new Set(nub.map(x => x.cod)); for (const x of loc) if (usados.has(x.cod)){ const v = x.cod; x.cod = nuevo(); renombrados.push(`${v} → ${x.cod}`); } }
+    guardar(SKEY, SOBR); guardar(RKEY, ROLLOS);
+    if (!migrado){
+      await subirInv('sobrantes'); await subirInv('rollos'); guardar(KMIG, true);
+      if (locS.length || locR.length) toast(`Se pasaron al inventario del taller ${locS.length} sobrante${locS.length === 1 ? '' : 's'} y ${locR.length} rollo${locR.length === 1 ? '' : 's'} de este equipo.${renombrados.length ? ` Cambiaron de código porque ya existían: ${renombrados.join(', ')}; reimprime esas etiquetas.` : ''}`, renombrados.length ? { texto: 'Entendido', fn: () => {} } : undefined);
+    }
+    const oir = (col, poner) => db.collection(col).onSnapshot(q => {
+      const ls = q.docs.map(d => ({ ...d.data(), id: d.id })), m = new Map(ls.map(x => [x.id, JSON.stringify(x)]));
+      if (col === 'sobrantes') INVC.sob = m; else INVC.rol = m;
+      poner(ls); refrescarInv();
+    }, e => console.error(e));
+    INVC.cortes.push(oir('sobrantes', ls => { SOBR = ls; guardar(SKEY, SOBR); }), oir('rollos', ls => { ROLLOS = ls; guardar(RKEY, ROLLOS); }));
+    refrescarInv();
+  } catch(e){ console.error(e); INVC.db = null; }
+}
+function pararInvCompartido(){ INVC.cortes.forEach(f => { try { f(); } catch(_){} }); INVC.cortes = []; INVC.db = null; INVC.sob = INVC.rol = null; notaInv(); }
 
 /* ---------- Pantalla de inicio ---------- */
 const RECKEY = 'palmira-taller:recientes';
@@ -5084,7 +5155,7 @@ function nube(){
       auth.onAuthStateChanged(u => {
         USUARIO = u || null; pintarCuenta();
         if (primero){ primero = false; ok(); }
-        if (u){ subirPendientes(); escucharLista(db); } else { if (cortarLista){ cortarLista(); cortarLista = null; } NUBE_LISTA = []; NUBE_OK = false; refrescarInicio(); }
+        if (u){ subirPendientes(); escucharLista(db); iniciarInvCompartido(db); } else { if (cortarLista){ cortarLista(); cortarLista = null; } pararInvCompartido(); NUBE_LISTA = []; NUBE_OK = false; refrescarInicio(); }
       });
     });
     return { app, auth, db };

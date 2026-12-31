@@ -22,10 +22,11 @@ Todo usa la misma base de datos (Firebase, proyecto `palmira-taller`) y la misma
 | `precios` | Lista de precios de materiales y herrajes (con IVA, como en la boleta) |
 | `inventario` | Stock del taller: un documento por material, con la misma clave que la lista de precios (`comun/materiales.js`) |
 | `movimientos` | Cada cambio del stock: compra, fabricación, devolución o ajuste, con quién y por qué |
+| `rollos`, `sobrantes` | Rollos de tapacanto y sobrantes de plancha del optimizador, compartidos entre los equipos; los rollos son el detalle físico del tapacanto del inventario |
 | `compras` | Compras ingresadas (proveedor, documento, materiales con cantidad, precio y características) |
 | `cotizador/ajustes`, `cotizador/contador` | Costos del taller (gastos fijos, maestro, ayudante, % variables, niveles de utilidad, textos) y el último número de cotización |
 
-Los trabajos, sobrantes e inventario del optimizador se guardan además en cada equipo.
+Los trabajos manuales del optimizador se guardan solo en cada equipo. Los sobrantes y los rollos de tapacanto, con la cuenta del taller, se comparten (y quedan además como copia en cada equipo); la primera vez que un equipo entra, sube los que tenía guardados solo en él.
 
 ## Diseñador
 
@@ -46,3 +47,5 @@ Hoy todo es para los socios (cualquier cuenta del taller ve y cambia todo). Para
 ## Inventario
 
 Una cotización **Aceptada** (con el abono) reserva sus materiales y entra en la lista de compras. Al pasar a **En fabricación** descuenta del inventario lo que lleva; si vuelve a otro estado, lo devuelve, y si cambian sus líneas, al guardar se ajusta la diferencia (`comun/stock.js`). Lo que falta queda en negativo y aparece en la lista de compras. El diseñador muestra, junto a la lista de materiales, qué hay en el taller y qué hay que comprar para ese diseño.
+
+El tapacanto del inventario son los metros totales y los rollos (`rollos`) su detalle: una compra de tapacanto crea rollos con código, al fabricar se descuenta de los rollos abiertos primero, al devolver vuelve al último rollo usado, y lo que se cambia en los rollos desde el optimizador (rollo nuevo, ajuste, descuento al enchapar) cambia el total. Los proyectos que pasan a fabricación en el cotizador ya descuentan su tapacanto, así que en el optimizador «Descontar» es para trabajos que no vienen de una cotización.
