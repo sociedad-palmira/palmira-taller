@@ -1,7 +1,7 @@
 /* Palmira · cantidades de un proyecto (formato palmira-taller), para cotizar.
    Sirve igual para los proyectos del diseñador y para los que vienen de SketchUp.
    - Tableros: mismo dimensionado que el optimizador (franjas de guillotina, con veta, refilado y corte de sierra).
-   - Tapacantos: metros por canto, con 5 cm de más por cada lado (lo mismo que el optimizador).
+   - Tapacantos: metros por canto, con 5 cm de más por cada lado (lo mismo que el optimizador), y su espesor si el archivo lo trae.
    - Herrajes en unidades de compra, como la lista de materiales del diseñador: patas en juegos de 4, correderas en pares,
      perfiles gola en barras, zócalo en tiras, LED en rollos.
    - Cubiertas y respaldos en m² (van a la marmolería); regrueso en metros. */
@@ -79,7 +79,7 @@
 
     /* herrajes, como la lista de compra del diseñador */
     const cuenta = new Map(), perfiles = new Map();
-    const golaCol = aj.golaCol === 'aluminio' ? 'natural' : aj.golaCol ? 'negro' : '';
+    const golaCol = est ? (aj.golaCol === 'aluminio' ? 'natural' : 'negro') : '';   // en el diseñador el gola es negro si no se eligió otro
     for (const m of raw.muebles) for (const h of m.herrajes || []){
       const q = +h.cantidad || 0; if (!q) continue;
       if (h.barra_mm){
@@ -132,7 +132,7 @@
 
     return { nombre: (raw.proyecto && raw.proyecto.nombre) || 'Proyecto', exportado: (raw.proyecto && raw.proyecto.exportado) || '',
       origen: est ? 'disenador' : 'sketchup', modulos, piezas: nPiezas, tableros,
-      cantos: [...cantos].map(([nombre, m]) => ({ nombre, m: r1(m) })).sort((a, b) => b.m - a.m),
+      cantos: [...cantos].map(([nombre, m]) => ({ nombre, m: r1(m), esp: mats[nombre] && +mats[nombre].espesor_mm > 0 ? +mats[nombre].espesor_mm : null })).sort((a, b) => b.m - a.m),
       herrajes, zocalo, cubiertas, led, espacio: est && est.esp ? { W: est.esp.W, L: est.esp.L, alto: est.esp.alto } : null,
       aj: est ? { tirador: aj.tirador, tirAereo: aj.tirAereo, matFrente: aj.matFrente, matCasco: aj.matCasco, golaCol: aj.golaCol, led: aj.led } : null };
   }
