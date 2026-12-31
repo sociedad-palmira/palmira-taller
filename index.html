@@ -161,6 +161,10 @@ button,input,select{font:inherit;color:inherit}
 .orden-txt b{color:var(--orden);font-weight:700}
 .oc-paso{font-family:var(--font-mono);font-size:13px;color:var(--muted)}
 .oc-desp{flex-basis:100%;font-size:14px;color:var(--muted)}
+.btn-sig{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 16px;border-radius:999px;border:2px solid var(--orden);background:var(--surface);color:var(--orden);font:inherit;font-size:15px;font-weight:700;cursor:pointer;align-self:center}
+.btn-sig:hover{background:color-mix(in srgb,var(--orden) 10%,var(--surface))}
+.btn-sig:active{transform:translateY(1px)}
+.btn-sig:focus-visible{outline:3px solid var(--orden);outline-offset:2px}
 #btnOrden[aria-pressed="true"]{border-color:var(--orden);color:var(--orden)}
 .veta-txt{fill:var(--muted);font-family:var(--font-display);font-size:44px;font-weight:600;letter-spacing:.08em}
 .pz{cursor:pointer;outline:none}
@@ -3246,16 +3250,16 @@ function dimensionar(){
 }
 
 /* ---------- Estado ---------- */
-let cut = new Set(), last = null, cur = 0, flip = false, USO = {}, CERR = new Set(), GUARD = new Set(), TCD = [];
+let cut = new Set(), last = null, cur = 0, flip = false, USO = {}, CERR = new Set(), GUARD = new Set(), TCD = [], PASOS_OK = new Set();
 function cargarEstado(){
   const d = leer(P.clave, null);
-  CERR = new Set((d && d.cerr) || []); GUARD = new Set((d && d.guard) || []); TCD = (d && d.tcd) || [];
+  CERR = new Set((d && d.cerr) || []); GUARD = new Set((d && d.guard) || []); TCD = (d && d.tcd) || []; PASOS_OK = new Set((d && d.pok) || []);
   cut = new Set(((d && d.cut) || []).filter(id => P.byId[id]));
   last = d && P.byId[d.last] ? d.last : null;
   cur = Math.min(Math.max((d && d.cur) | 0, 0), Math.max(BOARDS.length - 1, 0));
   flip = !!(d && d.flip);
 }
-function save(){ guardar(P.clave, { cut: [...cut], last, cur, flip, sobr: USO, cerr: [...CERR], guard: [...GUARD], tcd: TCD }); }
+function save(){ guardar(P.clave, { cut: [...cut], last, cur, flip, sobr: USO, cerr: [...CERR], guard: [...GUARD], tcd: TCD, pok: [...PASOS_OK] }); }
 const claveBoard = bd => `${bd.mat}|${bd.E}|${bd.sobrante ? bd.sobrante.cod : 'T' + bd.idx}`;
 
 
@@ -3295,20 +3299,34 @@ function pasosCorte(bd){
   });
   return pasos;
 }
-function pasosHechos(pasos){
-  // un corte está hecho cuando sus piezas ya se marcaron; una franja (o el refilado), cuando ya se marcó alguna pieza que sale después
-  const hecho = pasos.map(p => p.tipo === 'corte' && p.ids.every(id => cut.has(id)));
+// identifica un paso de un tablero; si el dimensionado cambia, cambia el texto y la marca vieja deja de valer
+const clavePaso = (bd, k, p) => `${claveBoard(bd)}|${k}|${p.txt}`;
+function pasosHechos(pasos, bd){
+  // un corte está hecho cuando sus piezas ya se marcaron; una franja (o el refilado), cuando ya se marcó alguna pieza que sale después.
+  // Además, cualquier paso que se dio por hecho con el botón "Siguiente corte".
+  const aMano = k => !!bd && PASOS_OK.has(clavePaso(bd, k, pasos[k]));
+  const hecho = pasos.map((p, k) => (p.tipo === 'corte' && p.ids.every(id => cut.has(id))) || aMano(k));
   let despues = false;
   for (let k = pasos.length - 1; k >= 0; k--){
     const p = pasos[k];
-    if (p.tipo === 'corte'){ if (p.ids.some(id => cut.has(id))) despues = true; }
-    else hecho[k] = despues;
+    if (p.tipo === 'corte'){ if (p.ids.some(id => cut.has(id)) || aMano(k)) despues = true; }
+    else { hecho[k] = despues || aMano(k); if (aMano(k)) despues = true; }
   }
   return hecho;
 }
+// "Siguiente corte": da por hecho el paso actual sin imprimir etiquetas (las piezas se pueden marcar después)
+function avanzarPaso(){
+  const bd = BOARDS[cur]; if (!bd) return;
+  const pasos = pasosCorte(bd), hecho = pasosHechos(pasos, bd), k = hecho.findIndex(h => !h);
+  if (k < 0) return;
+  const clave = clavePaso(bd, k, pasos[k]);
+  PASOS_OK.add(clave); save(); renderOrden();
+  toast(`Paso ${k + 1} hecho: ${pasos[k].txt}`, { texto: 'Deshacer', fn: () => { PASOS_OK.delete(clave); save(); renderOrden(); } });
+}
+$('#bOrden').addEventListener('click', e => { if (e.target.closest('#btnSigCorte')) avanzarPaso(); });
 function ordenSVG(bd){
   if (!ORDEN_ON || modoEnchape()) return '';
-  const pasos = pasosCorte(bd), hecho = pasosHechos(pasos);
+  const pasos = pasosCorte(bd), hecho = pasosHechos(pasos, bd);
   const pend = pasos.map((_, k) => k).filter(k => !hecho[k]);
   const a = pend[0], b = pend[1];
   const L = (p, cls) => p.lineas.map(l => `<line class="${cls}" x1="${l.x1.toFixed(1)}" y1="${l.y1.toFixed(1)}" x2="${l.x2.toFixed(1)}" y2="${l.y2.toFixed(1)}"/>`).join('');
@@ -3326,12 +3344,14 @@ function ordenSVG(bd){
 function textoOrden(bd){
   const el = $('#bOrden');
   if (!ORDEN_ON || modoEnchape() || !bd){ el.hidden = true; return; }
-  const pasos = pasosCorte(bd), hecho = pasosHechos(pasos);
+  const pasos = pasosCorte(bd), hecho = pasosHechos(pasos, bd);
   const pend = pasos.map((_, k) => k).filter(k => !hecho[k]);
   el.hidden = false;
   if (!pend.length){ el.innerHTML = '<b>Tablero terminado.</b> No quedan cortes.'; return; }
   const a = pend[0], b = pend[1];
-  el.innerHTML = `<span class="oc-paso">Paso ${a + 1} de ${pasos.length}</span> <b>${esc(pasos[a].txt)}</b>${b != null ? `<span class="oc-desp">Después: ${esc(pasos[b].txt)}</span>` : ''}`;
+  el.innerHTML = `<span class="oc-paso">Paso ${a + 1} de ${pasos.length}</span> <b>${esc(pasos[a].txt)}</b>`
+    + `<button type="button" class="btn-sig" id="btnSigCorte">Siguiente corte<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+    + (b != null ? `<span class="oc-desp">Después: ${esc(pasos[b].txt)}</span>` : '');
 }
 function renderOrden(){
   if (modoEnchape() || !BOARDS.length) return;
@@ -3922,7 +3942,7 @@ $('#btnReset').addEventListener('click', e => {
     return;
   }
   clearTimeout(resetArmado); resetArmado = 0; b.textContent = 'Desmarcar todo'; b.classList.remove('btn-danger');
-  cut = new Set(); last = null; CERR = new Set(GUARD); save(); renderAll(); toast('Todas las piezas quedaron sin marcar');
+  cut = new Set(); last = null; CERR = new Set(GUARD); PASOS_OK = new Set(); save(); renderAll(); toast('Todas las piezas quedaron sin marcar');
 });
 
 /* Abrir proyecto de SketchUp */
