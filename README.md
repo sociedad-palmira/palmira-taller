@@ -1,8 +1,8 @@
 # Palmira · Taller
 
-Herramientas del taller de Palmira Diseño & Mueblería. Página: https://sociedad-palmira.github.io/palmira-taller/
+Herramientas del taller de Palmira Diseño & Mueblería. Página: https://taller.somospalmira.cl/ (la dirección antigua, sociedad-palmira.github.io/palmira-taller, redirige aquí)
 
-- **`/` Menú**: entrada a las herramientas y cuenta del taller. Los QR de etiquetas antiguas (`…/palmira-taller/#proyecto/pieza`) pasan solos al optimizador.
+- **`/` Menú**: entrada a las herramientas y cuenta del taller. Los QR de las etiquetas (`taller.somospalmira.cl/#proyecto/pieza`, y los antiguos con la dirección de GitHub) pasan solos al optimizador.
 - **`/disenador/` Diseñador de cocinas**: espacio, módulos, 3D, despiece, materiales, luz LED y foto. Con «Cortar en el optimizador» el proyecto pasa directo al optimizador.
 - **`/optimizador/` Optimizador de cortes**: dimensionado de tableros para la escuadradora (con veta, refilado y sobrantes) a partir del diseñador, del archivo que exporta el plugin de SketchUp o de trabajos ingresados a mano; etiquetas de 60 × 40 mm con QR que muestra el mueble en 3D (Xprinter por Bluetooth o USB); orden de corte, sobrantes, tapacantos y servicios de corte y enchape.
 - **Cotizador**: próximamente.
