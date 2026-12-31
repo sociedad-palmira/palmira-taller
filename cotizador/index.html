@@ -432,7 +432,8 @@ const espCub = c => c && c.mt && CUB_TIPOS[c.mt] ? CUB_TIPOS[c.mt][1] : 20;
 
 /* tipos de precio: cada uno arma la clave con que el cotizador lo busca, igual que como lo nombra el diseñador */
 const TIPOS = [['melamina', 'Melamina'], ['canto', 'Tapacanto'], ['corredera', 'Correderas'], ['herraje', 'Bisagras, patas y tiradores'], ['gola', 'Perfil gola'],
-  ['zocalo', 'Zócalo'], ['cubierta', 'Cubierta'], ['respaldo', 'Respaldo de cubierta'], ['regrueso', 'Regrueso de cubierta'], ['led', 'Luz LED'], ['otro', 'Otro']];
+  ['zocalo', 'Zócalo'], ['cubierta', 'Cubierta'], ['respaldo', 'Respaldo completo'], ['regrueso', 'Regrueso de cubierta'], ['led', 'Luz LED'], ['otro', 'Otro']];
+const TIPOS_ALTA = TIPOS.filter(t => t[0] !== 'regrueso');   // el regrueso ya va en el metro lineal de cubierta
 const CUBS = ['cubierta', 'respaldo', 'regrueso'];
 const ESP_MEL = [15, 18], ESP_CANTO = [0.45, 1, 1.5, 2], LARGOS_CORR = [25, 30, 35, 40, 45, 50, 55, 60];
 const HERR_FIJOS = [['Bisagra cazoleta 35 mm', 'unidad', 'Bisagra cazoleta 35 mm'], ['Bisagra cazoleta 35 mm 165° (macro apertura)', 'unidad', 'Bisagra 165° (macro apertura)'],
@@ -460,8 +461,8 @@ function armar(tipo, f){
     case 'cubierta': case 'respaldo': case 'regrueso': {
       const mat = +f.E > 0 ? `${f.color} ${fmt(f.E, 0)} mm` : String(f.color || ''), E = +f.E || null;
       if (tipo === 'cubierta') return { cat: 'cubierta', clave: claveDe('cubierta', mat), nombre: `Cubierta ${mat}`, unidad: 'metro lineal', E };
-      if (tipo === 'respaldo'){ const cl = f.clase === 'completo' ? 'completo' : 'bajo';
-        return { cat: 'cubierta', clave: claveDe('cubierta', `respaldo ${cl} ${mat}`), nombre: `Respaldo ${cl} ${mat}`, unidad: cl === 'completo' ? 'm²' : 'metro lineal', E }; }
+      if (tipo === 'respaldo'){ const cl = f.clase === 'bajo' ? 'bajo' : 'completo';
+        return { cat: 'cubierta', clave: claveDe('cubierta', `respaldo ${cl} ${mat}`), nombre: `Respaldo ${cl} ${mat}`, unidad: 'metro lineal', E }; }
       return { cat: 'cubierta', clave: claveDe('cubierta', 'regrueso ' + mat), nombre: `Regrueso ${mat}`, unidad: 'metro', E };
     }
     case 'led': { const x = LEDS.find(v => v[0] === f.item) || LEDS[0]; return { cat: 'led', clave: claveDe('led', x[0]), nombre: x[1], unidad: x[2] }; }
@@ -517,10 +518,10 @@ function lineasDe(c){
   for (const cu of c.cubiertas){
     const m = String(cu.mat).match(/^(.+) (\d+(?:[.,]\d+)?) mm$/), f = m ? { color: m[1], E: num(m[2]) } : { color: cu.mat, E: '' };
     const ms = v => fmt(v / 1000, 2);
-    if (cu.ml > 0) add('cubierta', f, { cant: cu.ml, detalle: `${cu.tramos.map(ms).join(' + ')} m, medidos por el lado de la pared (marmolería)` });
-    if (cu.respMl > 0) add('respaldo', { ...f, clase: 'bajo' }, { cant: cu.respMl, detalle: '' });
-    if (cu.respM2 > 0) add('respaldo', { ...f, clase: 'completo' }, { cant: cu.respM2, detalle: '' });
-    if (cu.regrueso > 0) add('regrueso', f, { cant: cu.regrueso, detalle: '' });
+    /* el metro lineal de cubierta incluye respaldo bajo y regrueso; el respaldo completo va aparte, por metro lineal */
+    const inc = [cu.respMl > 0 ? 'respaldo bajo' : '', cu.regrueso > 0 ? 'regrueso' : ''].filter(Boolean);
+    if (cu.ml > 0) add('cubierta', f, { cant: cu.ml, detalle: `${cu.tramos.map(ms).join(' + ')} m, medidos por el lado de la pared${inc.length ? '; incluye ' + inc.join(' y ') : ''} (marmolería)` });
+    if (cu.respCompMl > 0) add('respaldo', { ...f, clase: 'completo' }, { cant: cu.respCompMl, detalle: 'Entre los muebles bajos y los aéreos' });
   }
   if (c.led){
     const l = c.led, tono = l.tono ? ` ${fmt(l.tono, 0)} K` : '';
@@ -899,7 +900,7 @@ $('#d-imp').addEventListener('click', () => {
 let EDIT = null, NP = { tipo: 'melamina', f: {} };
 const OPC = (vals, sel) => vals.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const selec = (id, opts, sel) => `<select class="in" id="${id}">${OPC(opts, sel)}</select>`;
-$('#np-tipo').innerHTML = OPC(TIPOS, 'melamina');
+$('#np-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
 function camposHTML(t, f){
   if (t === 'melamina' || t === 'canto' || CUBS.includes(t)){
     const cub = CUBS.includes(t), L = cub ? CATALOGO.cub : CATALOGO.mel;
@@ -919,8 +920,7 @@ function camposHTML(t, f){
     const ev = +ev0 > 0 ? +ev0 : cub ? espCub(L.find(c => c.n === colSel)) : t === 'canto' ? 0.45 : 18;
     const marca = L.length ? `<label class="c">${cub ? 'Marca o tipo' : 'Marca'}${selec('np-marca', mOpts, mk)}</label>` : `<label class="c">Marca<input class="in" id="np-marca" value="${esc(mk)}"></label>`;
     const color = L.length ? `<label class="c"${mk === '*' ? ' hidden' : ''}>Color${selec('np-color', cOpts, colSel)}</label>` : `<label class="c">Color<input class="in" id="np-color" value="${esc(f.color || '')}"></label>`;
-    return (t === 'respaldo' ? `<label class="c">Respaldo${selec('np-rc', [['bajo', 'Bajo (metro lineal)'], ['completo', 'Completo (m²)']], f.clase || 'bajo')}</label>` : '')
-      + marca + color + `<label class="c">Espesor${selec('np-esp', eL.map(v => [v, mm(v)]), ev)}</label>`;
+    return marca + color + `<label class="c">Espesor${selec('np-esp', eL.map(v => [v, mm(v)]), ev)}</label>`;
   }
   if (t === 'corredera') return `<label class="c">Tipo${selec('np-ct', [['telescopica', 'Telescópica'], ['oculta', 'Oculta']], f.tipo || 'telescopica')}</label>`
     + `<label class="c">Largo${selec('np-cl', LARGOS_CORR.concat(+f.largo && !LARGOS_CORR.includes(+f.largo) ? [+f.largo] : []).map(v => [v, v + ' cm']), f.largo || 50)}</label>`;
@@ -937,7 +937,7 @@ function leerCampos(t){
     case 'melamina': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
     case 'canto': return v('np-marca') === '*' ? { marca: '*', color: '', esp: num(v('np-esp')) } : { marca: v('np-marca'), color: v('np-color'), esp: num(v('np-esp')) };
     case 'cubierta': case 'regrueso': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
-    case 'respaldo': return { clase: v('np-rc') || 'bajo', marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
+    case 'respaldo': return { clase: 'completo', marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
     case 'corredera': return { tipo: v('np-ct'), largo: num(v('np-cl')) };
     case 'herraje': case 'led': return { item: v('np-item') };
     case 'gola': return { perfil: v('np-gp'), color: v('np-gc') };
@@ -955,6 +955,8 @@ function verForm(){
   $('#np-ver').innerHTML = falta ? `<span class="mut">${esc(falta)}</span>`
     : `Queda en la lista como <b>${esc(a.nombre)}</b>${p > 0 ? `, ${peso(p)} por ${esc(a.unidad)}` : ''}.`
       + (ya && (!EDIT || ya.id !== EDIT.id) ? ` <span style="color:var(--warn)">Ya tiene precio: ${peso(ya.precio)}; se reemplaza.</span>` : '')
+      + (t === 'cubierta' ? ' <span class="mut">Por metro lineal; incluye respaldo bajo y regrueso.</span>' : '')
+      + (t === 'respaldo' ? ' <span class="mut">Solo para respaldo completo (entre muebles bajos y aéreos), por metro lineal.</span>' : '')
       + (t === 'melamina' && !f.color ? ' <span class="mut">Vale para los colores de la marca que no tengan precio propio.</span>' : '')
       + (t === 'canto' && f.marca === '*' ? ' <span class="mut">Vale para los tapacantos de ese espesor que no tengan precio propio.</span>' : '')
       + (t === 'canto' && f.marca !== '*' && !f.color ? ' <span class="mut">Vale para los colores de la marca que no tengan precio propio.</span>' : '');
@@ -996,6 +998,7 @@ $('#np-ok').addEventListener('click', async () => {
 });
 function editarPrecio(doc){
   const [t, f] = doc.tipo && TIPOS.some(x => x[0] === doc.tipo) ? [doc.tipo, doc.f || {}] : inferir(doc);
+  if (!TIPOS_ALTA.some(x => x[0] === t)){ $('#p-est').textContent = `«${doc.nombre}»: el regrueso ya va incluido en el metro lineal de cubierta; puedes borrar este precio.`; return; }
   EDIT = doc; NP = { tipo: t, f: copia(f) }; pintarForm();
   $('#np-p').value = fmt(doc.precio, 0); $('#np-tit').textContent = 'Editar precio'; $('#np-ok').textContent = 'Guardar cambios'; $('#np-no').hidden = false;
   $('#np-msg').textContent = `Editando: ${doc.nombre}`; $('#np-card').style.outline = '3px solid var(--cut)'; verForm();

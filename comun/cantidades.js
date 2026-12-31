@@ -122,15 +122,16 @@
     }
     /* cubiertas: la cubierta se cobra por metro lineal, medido por el lado de la pared. En una esquina, el tramo que llega
        al otro suma la profundidad del otro (cubierta en L de 2.090 y 2.140 por pared = 4,23 m lineales).
-       Respaldo bajo en metros lineales, respaldo completo en m², regrueso en metros. */
+       El metro lineal de cubierta ya incluye el respaldo bajo y el regrueso; el respaldo completo (todo el espacio entre
+       muebles bajos y aéreos) se cobra aparte, también por metro lineal. */
     const cubs = new Map(), pzs = raw.cubiertas || [];
     for (const c of pzs){
       const k = c.mat || 'Cubierta';
-      if (!cubs.has(k)) cubs.set(k, { mat: k, ml: 0, tramos: [], m2: 0, respMl: 0, respM2: 0, regrueso: 0, piezas: 0 });
+      if (!cubs.has(k)) cubs.set(k, { mat: k, ml: 0, tramos: [], m2: 0, respMl: 0, respCompMl: 0, regrueso: 0, piezas: 0 });
       const o = cubs.get(k), L = +c.largo || 0, A = +c.ancho || 0; o.piezas++;
       if (c.tipo === 'regrueso') o.regrueso += L / 1000;
       else if (c.tipo === 'respaldo') o.respMl += L / 1000;
-      else if (c.tipo === 'respaldo completo') o.respM2 += L * A / 1e6;
+      else if (c.tipo === 'respaldo completo') o.respCompMl += L / 1000;
       else o.m2 += L * A / 1e6;
     }
     for (const o of cubs.values()){
@@ -144,7 +145,7 @@
       o.tramos = ts.map(x => Math.round(x.L + x.extra)); o.ml = o.tramos.reduce((s, v) => s + v, 0) / 1000;
     }
     const r2 = v => Math.round(v * 100) / 100;
-    const cubiertas = [...cubs.values()].map(o => ({ ...o, ml: r2(o.ml), m2: r2(o.m2), respMl: r2(o.respMl), respM2: r2(o.respM2), regrueso: r1(o.regrueso) }));
+    const cubiertas = [...cubs.values()].map(o => ({ ...o, ml: r2(o.ml), m2: r2(o.m2), respMl: r2(o.respMl), respCompMl: r2(o.respCompMl), regrueso: r1(o.regrueso) }));
     /* lo que el cliente ve de la cubierta: material, color, espesor, respaldo y regrueso (del diseñador) */
     let cubInfo = null;
     if (est && est.cub && cubiertas.length){
