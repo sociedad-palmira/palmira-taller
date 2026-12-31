@@ -124,6 +124,13 @@ table.t small{display:block;color:var(--muted);font-size:13px}
 .doc .cli{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px}
 .doc .cli span{color:#596059}
 .doc img.f{width:100%;border-radius:6px;margin:6px 0 4px}
+.doc .parte{border-top:1px solid #d9ddd4;padding:14px 0 6px;break-inside:avoid}
+.doc .parte .pt{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.doc .parte h2{margin:0}
+.doc .parte .pt b{font-family:var(--font-display);font-size:24px;white-space:nowrap}
+.doc .parte .sub{font-size:14px;color:#596059;margin:2px 0 6px}
+.doc .carac{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:8px 0 4px;font-size:15px}
+.doc .carac span{color:#596059}
 .doc .total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;background:#f4f5f1;border-left:6px solid #ffd13e;padding:16px 20px;margin:24px 0 8px;border-radius:4px}
 .doc .total span{font-size:16px;color:#3c403b}
 .doc .total b{font-family:var(--font-display);font-size:34px}
@@ -198,7 +205,11 @@ table.t small{display:block;color:var(--muted);font-size:13px}
           <label class="c">Proyecto<input class="in" data-c="proyecto.nombre"></label>
           <label class="c">Estado<select class="in" data-c="estado"><option value="borrador">Borrador</option><option value="enviada">Enviada al cliente</option><option value="aceptada">Aceptada</option><option value="rechazada">Rechazada</option></select></label>
         </div>
-        <label class="c" style="margin-top:12px">Descripción para el cliente<textarea class="in" data-c="proyecto.descripcion" rows="4"></textarea></label>
+        <label class="c" style="margin-top:12px">Descripción de los muebles para el cliente<textarea class="in" data-c="proyecto.descripcion" rows="4"></textarea></label>
+        <div class="grid g2" style="margin-top:12px">
+          <label class="c">Cubierta: características para el cliente<span class="h">Una por línea, como «Respaldo: completo». Si no lleva cubierta, déjalo en blanco.</span><textarea class="in" data-c="proyecto.cubierta" rows="5"></textarea></label>
+          <label class="c">Luz LED: características para el cliente<span class="h">Ubicaciones, puntos de luz y tono. Si no lleva luz, déjalo en blanco.</span><textarea class="in" data-c="proyecto.led" rows="5"></textarea></label>
+        </div>
         <div style="margin-top:12px" id="e-foto-box">
           <div class="fila"><b>Foto del proyecto</b><span class="mut peq">Sale en la cotización del cliente.</span>
             <label class="btn sm" style="margin-left:auto">Cambiar foto<input type="file" accept="image/*" id="e-foto-f" hidden></label><button class="btn sm" type="button" id="e-foto-q">Quitar</button></div>
@@ -516,35 +527,57 @@ function descripcionDe(c){
     const tir = { gola: 'perfil gola de aluminio (sin tiradores a la vista)', asa: 'tiradores', chaflan: 'puertas con chaflán para abrir sin tirador' }[a.tirador];
     if (tir) partes.push(`Apertura con ${tir}.`);
   } else partes.push(`Muebles a medida: ${ms.length} mueble${ms.length > 1 ? 's' : ''}.`);
-  for (const cu of c.cubiertas) if (cu.m2 > 0) partes.push(`Cubierta ${cu.mat}.`);
-  if (c.led){ const z = c.aj && c.aj.led ? [c.aj.led.aereos ? 'bajo los muebles aéreos' : '', c.aj.led.zocalo ? 'en el zócalo' : '', c.aj.led.repisas ? 'en las repisas' : ''].filter(Boolean) : [];
-    partes.push(`Iluminación LED${z.length ? ' ' + z.join(', ').replace(/, ([^,]*)$/, ' y $1') : ''}.`); }
   return partes.join(' ');
 }
+const yLista = a => a.join(', ').replace(/, ([^,]*)$/, ' y $1');
+/* características de la cubierta y de la luz, para la cotización del cliente (se pueden corregir en cada cotización) */
+function textoCubierta(c){
+  const k = c.cubInfo; if (!k) return c.cubiertas.length ? c.cubiertas.map(cu => `Cubierta: ${cu.mat}`).join('\n') : '';
+  const resp = k.resp === 'completo' ? `completo, hasta los muebles aéreos${k.distAereo ? ` (${fmt(k.distAereo / 10, 1)} cm de alto)` : ''}`
+    : k.resp === 'bajo' ? `bajo${k.altoResp ? `, de ${fmt(k.altoResp / 10, 1)} cm de alto` : ''}` : 'sin respaldo';
+  return [`Material: ${k.tipo}`, `Color: ${k.color}`, `Espesor: ${k.esp} mm`, `Respaldo: ${resp}`, `Regrueso frontal: ${k.regrueso ? 'sí' : 'no'}`,
+    ...(k.cascadas ? [`Cascada: ${k.cascadas === 1 ? 'en un extremo' : `en ${k.cascadas} extremos`}`] : [])].join('\n');
+}
+function textoLed(c){
+  const l = c.led; if (!l) return '';
+  const Z = { aereos: 'bajo los muebles aéreos', repisas: 'en las repisas', zocalo: 'en el zócalo', vidrio: 'en los muebles con puertas de vidrio' };
+  const zs = (l.zonas || []).map(z => Z[z] || z), tono = { 3000: 'cálida', 4000: 'neutra', 6000: 'fría' }[l.tono];
+  return [...(zs.length ? [`Ubicación: ${yLista(zs)}`] : []), `Puntos de luz: ${l.puntos} (cada uno con su tira LED, fuente de poder y sensor)`,
+    ...(l.tono ? [`Luz: ${tono ? tono + ' ' : ''}(${fmt(l.tono, 0)} K)`] : [])].join('\n');
+}
 
-/* ---------- cálculo de la cotización ---------- */
+/* ---------- cálculo de la cotización ----------
+   Tres partes que el cliente ve por separado: muebles, cubierta y luz LED. Cada parte lleva su costo, la misma utilidad y el IVA,
+   y se redondea por su cuenta; el total es la suma de las tres.
+   - Muebles: materiales de muebles + gastos variables (% sobre esos materiales) + maestro y ayudante + gastos fijos.
+   - Cubierta: cubierta, respaldos y regrueso + mano de obra de cubierta (igual a la cubierta salvo que se escriba otro valor;
+     las cotizaciones hechas antes de este campo no lo tienen y quedan sin ella).
+   - Luz LED: tira, perfiles, fuentes y sensores + instalación (valor escrito a mano).
+   Los precios con IVA se pasan a neto cuando el IVA se suma al final. */
 function calcular(c){
   const ivaF = 1 + (+AJ.ivaPct || 19) / 100, sumarIva = c.iva === 'sumar', conIva = c.preciosConIva !== 'no';
-  const lin = c.lineas.filter(l => !l.excluir), matBruto = lin.reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
-  const mat = sumarIva && conIva ? matBruto / ivaF : matBruto;
-  const variables = mat * (+c.variablesPct || 0) / 100;
+  const aNeto = v => sumarIva && conIva ? v / ivaF : v, sub = l => (+l.cant || 0) * (+l.precio || 0);
+  const lin = c.lineas.filter(l => !l.excluir), bruto = { mue: 0, cub: 0, led: 0 };
+  for (const l of lin) bruto[l.cat === 'cubierta' ? 'cub' : l.cat === 'led' ? 'led' : 'mue'] += sub(l);
+  const matBruto = bruto.mue + bruto.cub + bruto.led, mat = aNeto(matBruto), matMue = aNeto(bruto.mue);
+  const variables = matMue * (+c.variablesPct || 0) / 100;
   const mo = (+c.mo.diasMaestro || 0) * (+c.mo.valorMaestro || 0) + (+c.mo.diasAyudante || 0) * (+c.mo.valorAyudante || 0);
   const fijos = (+c.dias || 0) * (+c.fijosDia || 0);
-  /* mano de obra de la cubierta: igual a lo que cuesta la cubierta (con respaldos y regrueso), salvo que se escriba otro valor.
-     Las cotizaciones hechas antes de este campo no lo tienen y quedan como estaban. Instalación de luz: valor escrito a mano.
-     Se cuentan igual que los materiales para el IVA, pero sin gastos variables. */
-  const cubBruto = lin.filter(l => l.cat === 'cubierta').reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
-  const moCubBruto = !('moCub' in c) ? 0 : c.moCub == null ? cubBruto : +c.moCub || 0, ledBruto = +c.instLed || 0;
-  const aNeto = v => sumarIva && conIva ? v / ivaF : v, moCub = aNeto(moCubBruto), instLed = aNeto(ledBruto);
-  const costo = mat + variables + mo + fijos + moCub + instLed, utilidad = costo * (+c.utilidadPct || 0) / 100, neto = costo + utilidad;
-  const iva = sumarIva ? neto * (ivaF - 1) : 0, sinRed = neto + iva, red = +c.redondeo || 1, total = Math.ceil(sinRed / red - 1e-9) * red;
-  return { matBruto, mat, variables, mo, fijos, cubBruto, moCubBruto, moCub, ledBruto, instLed, costo, utilidad, neto, iva, total, faltan: lin.filter(l => !(+l.precio > 0)).length };
+  const cubBruto = bruto.cub, moCubBruto = !('moCub' in c) ? 0 : c.moCub == null ? cubBruto : +c.moCub || 0, ledBruto = +c.instLed || 0;
+  const moCub = aNeto(moCubBruto), instLed = aNeto(ledBruto);
+  const costoP = { mue: matMue + variables + mo + fijos, cub: aNeto(bruto.cub) + moCub, led: aNeto(bruto.led) + instLed };
+  const costo = costoP.mue + costoP.cub + costoP.led, u = (+c.utilidadPct || 0) / 100, utilidad = costo * u, neto = costo + utilidad;
+  const iva = sumarIva ? neto * (ivaF - 1) : 0, red = +c.redondeo || 1;
+  const valor = k => { const v = costoP[k] * (1 + u) * (sumarIva ? ivaF : 1); return v > 0.5 ? Math.ceil(v / red - 1e-9) * red : 0; };
+  const partes = { mue: valor('mue'), cub: valor('cub'), led: valor('led') }, total = partes.mue + partes.cub + partes.led;
+  return { matBruto, mat, matMue, matCubBruto: bruto.cub, matLedBruto: bruto.led, variables, mo, fijos, cubBruto, moCubBruto, moCub, ledBruto, instLed,
+    costoP, costo, utilidad, neto, iva, partes, total, faltan: lin.filter(l => !(+l.precio > 0)).length };
 }
 
 /* ---------- nueva cotización ---------- */
 function nueva(desde){
   const c = { numero: null, version: 1, estado: 'borrador', creada: Date.now(), actualizada: Date.now(),
-    cliente: { nombre: '', telefono: '', correo: '', direccion: '' }, proyecto: { nombre: '', descripcion: '', origen: 'manual', exportado: '', disenoId: '' },
+    cliente: { nombre: '', telefono: '', correo: '', direccion: '' }, proyecto: { nombre: '', descripcion: '', cubierta: '', led: '', origen: 'manual', exportado: '', disenoId: '' },
     foto: '', lineas: [], dias: 0, moCub: null, instLed: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
     variablesPct: +AJ.variablesPct || 0, fijosDia: Math.round(fijoDia(AJ)), utilidadPct: (AJ.niveles[0] || { p: 30 }).p,
     iva: AJ.iva, preciosConIva: AJ.preciosConIva, redondeo: +AJ.redondeo || 1,
@@ -552,7 +585,7 @@ function nueva(desde){
     resumen: null, creadoPor: (N.usuario && N.usuario.email) || '' };
   if (desde){
     const q = Q.calcular(desde.raw);
-    c.proyecto = { nombre: q.nombre, descripcion: descripcionDe(q), origen: q.origen, exportado: q.exportado, disenoId: desde.disenoId || '', piezas: q.piezas, modulos: q.modulos.length };
+    c.proyecto = { nombre: q.nombre, descripcion: descripcionDe(q), cubierta: textoCubierta(q), led: textoLed(q), origen: q.origen, exportado: q.exportado, disenoId: desde.disenoId || '', piezas: q.piezas, modulos: q.modulos.length };
     c.lineas = lineasDe(q); c.foto = desde.foto || '';
   }
   return c;
@@ -720,7 +753,7 @@ function pintarResumen(){
   const fila = (a, b, cls = '') => `<span class="${cls}">${a}</span><span class="n ${cls}">${b}</span>`;
   $('#e-res').innerHTML =
     fila(`Materiales${ivaTxt ? ` <span class="mut peq">(${peso(r.matBruto)} con IVA)</span>` : ''}`, peso(r.mat)) +
-    fila(`Gastos variables <span class="mut peq">(${fmt(c.variablesPct)} % de materiales)</span>`, peso(r.variables)) +
+    fila(`Gastos variables <span class="mut peq">(${fmt(c.variablesPct)} % de materiales de muebles)</span>`, peso(r.variables)) +
     fila(`Mano de obra <span class="mut peq">(maestro ${fmt(c.mo.diasMaestro, 2)} d × ${peso(c.mo.valorMaestro)} + ayudante ${fmt(c.mo.diasAyudante, 2)} d × ${peso(c.mo.valorAyudante)})</span>`, peso(r.mo)) +
     fila(`Gastos fijos <span class="mut peq">(${fmt(c.dias, 2)} d × ${peso(c.fijosDia)})</span>`, peso(r.fijos)) +
     (r.moCubBruto > 0 ? fila(`Mano de obra cubierta${ivaTxt ? ` <span class="mut peq">(${peso(r.moCubBruto)} con IVA)</span>` : ''}`, peso(r.moCub)) : '') +
@@ -728,7 +761,9 @@ function pintarResumen(){
     '<span class="sep"></span>' + fila('<b>Costo total</b>', `<b>${peso(r.costo)}</b>`) +
     fila(`Utilidad <span class="mut peq">(${fmt(c.utilidadPct)} %)</span>`, peso(r.utilidad)) +
     (sumar ? fila('IVA 19 %', peso(r.iva)) : '') +
-    '<span class="sep"></span>' + fila(`<span class="big">Total para el cliente</span>`, `<span class="big">${peso(r.total)}</span>`) +
+    '<span class="sep"></span>' + (r.partes.cub || r.partes.led ? fila('Para el cliente: muebles', peso(r.partes.mue)) + (r.partes.cub ? fila('Para el cliente: cubierta', peso(r.partes.cub)) : '')
+      + (r.partes.led ? fila('Para el cliente: luz LED', peso(r.partes.led)) : '') : '') +
+    fila(`<span class="big">Total para el cliente</span>`, `<span class="big">${peso(r.total)}</span>`) +
     (r.faltan ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">${r.faltan} línea${r.faltan > 1 ? 's' : ''} sin precio: el total todavía no está completo.</span>` : '') +
     (!(c.dias > 0) ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">Faltan los días de trabajo: sin eso no se suman la mano de obra ni los gastos fijos.</span>` : '');
   $('#e-tot').textContent = peso(r.total);
@@ -780,6 +815,14 @@ $('#b-volver').addEventListener('click', () => { if (SUCIO && !confirm('Hay camb
 window.addEventListener('beforeunload', e => { if (SUCIO){ e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- documento para el cliente (sin costos ni IVA desglosado) ---------- */
+/* «Clave: valor» por línea va en dos columnas; el resto, como texto */
+function caracteristicas(txt){
+  const ls = String(txt || '').split('\n').map(x => x.trim()).filter(Boolean); if (!ls.length) return '';
+  let h = '', par = [];
+  const cerrar = () => { if (par.length){ h += `<div class="carac">${par.map(([a, b]) => `<span>${esc(a)}</span><b>${esc(b)}</b>`).join('')}</div>`; par = []; } };
+  for (const l of ls){ const m = l.match(/^([^:]{1,40}):\s*(.+)$/); if (m) par.push([m[1], m[2]]); else { cerrar(); h += `<p>${esc(l)}</p>`; } }
+  cerrar(); return h;
+}
 $('#b-doc').addEventListener('click', () => {
   const c = COT, r = calcular(c), e = AJ.empresa || {}, hoy = c.actualizada || Date.now(), vence = hoy + (+c.cond.validez || 0) * 864e5;
   const cli = [['Cliente', c.cliente.nombre], ['Teléfono', c.cliente.telefono], ['Correo', c.cliente.correo], ['Dirección', c.cliente.direccion]].filter(x => x[1]);
@@ -790,7 +833,13 @@ $('#b-doc').addEventListener('click', () => {
     ${cli.length ? `<div class="cli">${cli.map(([a, b]) => `<span>${a}</span><b>${esc(b)}</b>`).join('')}</div>` : ''}
     <h2>${esc(c.proyecto.nombre || 'Proyecto')}</h2>
     ${c.foto ? `<img class="f" src="${c.foto}" alt="">` : ''}
-    ${c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}
+    ${r.partes.cub || r.partes.led ? `
+      <div class="parte"><div class="pt"><h2>Muebles</h2><b>${peso(r.partes.mue)}</b></div>
+        <p class="sub">${r.partes.cub && r.partes.led ? 'Sin cubierta ni luz LED' : r.partes.cub ? 'Sin cubierta' : 'Sin luz LED'}</p>
+        ${c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}</div>
+      ${r.partes.cub ? `<div class="parte"><div class="pt"><h2>Cubierta</h2><b>${peso(r.partes.cub)}</b></div>${caracteristicas(c.proyecto.cubierta)}</div>` : ''}
+      ${r.partes.led ? `<div class="parte"><div class="pt"><h2>Luz LED</h2><b>${peso(r.partes.led)}</b></div>${caracteristicas(c.proyecto.led)}</div>` : ''}`
+    : c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}
     <div class="total"><span>Valor total</span><b>${peso(r.total)}</b></div>
     ${+c.cond.plazo ? `<p><b>Plazo de entrega:</b> ${fmt(c.cond.plazo, 0)} días hábiles desde la confirmación del pedido.</p>` : ''}
     ${sec('Forma de pago', c.cond.pago)}${sec('Incluye', c.cond.incluye)}${sec('No incluye', c.cond.noIncluye)}${sec('Notas', c.cond.notas)}
