@@ -76,7 +76,8 @@ input.num{text-align:right;font-variant-numeric:tabular-nums}
 .ok{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;margin-bottom:14px}
 .chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;background:var(--line2);color:var(--ink);white-space:nowrap}
 .chip.enviada{background:#fff1c2;color:#5b4700}.chip.aceptada{background:var(--accent-soft);color:var(--accent)}.chip.rechazada{background:var(--warn-soft);color:var(--warn)}
-@media (prefers-color-scheme:dark){.chip.enviada{background:#3b3214;color:#ffd96a}}
+.chip.fabricacion{background:#dbe7f5;color:#1d4a7a}.chip.terminada{background:var(--ink);color:var(--bg)}
+@media (prefers-color-scheme:dark){.chip.enviada{background:#3b3214;color:#ffd96a}.chip.fabricacion{background:#1b2c40;color:#9cc4f0}}
 
 /* tablas */
 .tw{overflow-x:auto;margin:0 -4px}
@@ -157,6 +158,8 @@ table.t small{display:block;color:var(--muted);font-size:13px}
 </style>
 <script src="../comun/nube.js"></script>
 <script src="../comun/cantidades.js"></script>
+<script src="../comun/materiales.js"></script>
+<script src="../comun/stock.js"></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -187,7 +190,7 @@ table.t small{display:block;color:var(--muted);font-size:13px}
         <a class="btn pri" href="../disenador/" title="En el diseñador, abre el proyecto y toca «Cotizar» en Exportar y guardar">Cotizar un proyecto del diseñador</a>
         <button class="btn" type="button" id="b-blanco">Cotización en blanco</button>
         <input class="in" id="buscar" type="search" placeholder="Buscar por cliente o proyecto" style="max-width:280px;margin-left:auto">
-        <select class="in" id="f-estado" style="max-width:170px"><option value="">Todas</option><option value="borrador">Borrador</option><option value="enviada">Enviada</option><option value="aceptada">Aceptada</option><option value="rechazada">Rechazada</option></select>
+        <select class="in" id="f-estado" style="max-width:170px"><option value="">Todas</option><option value="borrador">Borrador</option><option value="enviada">Enviada</option><option value="aceptada">Aceptada</option><option value="fabricacion">En fabricación</option><option value="terminada">Terminada</option><option value="rechazada">Rechazada</option></select>
       </div>
       <div class="lista" id="lista"></div>
     </section>
@@ -209,7 +212,7 @@ table.t small{display:block;color:var(--muted);font-size:13px}
           <label class="c">Correo<input class="in" data-c="cliente.correo" inputmode="email"></label>
           <label class="c">Dirección o comuna<input class="in" data-c="cliente.direccion"></label>
           <label class="c">Proyecto<input class="in" data-c="proyecto.nombre"></label>
-          <label class="c">Estado<select class="in" data-c="estado"><option value="borrador">Borrador</option><option value="enviada">Enviada al cliente</option><option value="aceptada">Aceptada</option><option value="rechazada">Rechazada</option></select></label>
+          <label class="c">Estado<span class="h" id="e-inv">Aceptada: con el abono, reserva sus materiales. En fabricación: los descuenta del inventario.</span><select class="in" data-c="estado"><option value="borrador">Borrador</option><option value="enviada">Enviada al cliente</option><option value="aceptada">Aceptada (con abono)</option><option value="fabricacion">En fabricación</option><option value="terminada">Terminada</option><option value="rechazada">Rechazada</option></select></label>
         </div>
         <label class="c" style="margin-top:12px">Descripción de los muebles para el cliente<textarea class="in" data-c="proyecto.descripcion" rows="4"></textarea></label>
         <div class="grid g2" style="margin-top:12px">
@@ -394,146 +397,17 @@ const fijoDia = a => (+a.diasMes > 0 ? fijosMes(a) / +a.diasMes : 0);
 
 /* ---------- claves de la lista de precios ---------- */
 const CATS = { tablero: 'Tableros', canto: 'Tapacantos', herraje: 'Herrajes', cubierta: 'Cubiertas', zocalo: 'Zócalos', led: 'Luz LED', otro: 'Otros' };
-const norm = s => sinAcentos(s).toLowerCase().replace(/\s+/g, ' ').trim();
-const claveDe = (cat, nombre, E) => [cat, norm(nombre), E != null && E !== '' ? String(+E) : ''].join('|');
-const idDe = clave => { let h = 2166136261; for (const ch of clave){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return norm(clave).replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '') + '-' + (h >>> 0).toString(36); };
-
-/* colores del diseñador: catálogo de melaminas y cubiertas, y los colores propios que subieron los socios */
-const CATALOGO = { mel: [], cub: [], marcas: [], idx: new Map() };
-const CUB_TIPOS = { cuarzo: ['Cuarzo', 20], granito: ['Granito', 20], sinterizada: ['Piedra sinterizada', 12], marmol: ['Mármol', 20], caliza: ['Caliza', 20] };
-async function cargarCatalogos(){
-  const mel = [], cub = [];
-  try { const j = await (await fetch('../disenador/tex/catalogo.json')).json(); for (const [c, m] of j.colores) mel.push({ n: c + ' ' + m, c, m }); } catch(e){ console.error(e); }
-  try { const j = await (await fetch('../disenador/tex/cubiertas/catalogo.json')).json(); for (const [c, m, mt, , , n] of j.colores) cub.push({ n: n || c + ' ' + m, c, m, mt }); } catch(e){ console.error(e); }
-  try {
-    const q = await DB.collection('disenos_colores').get();
-    for (const d of q.docs){
-      let x = d.data(); if (typeof x.j === 'string'){ try { x = { ...JSON.parse(x.j), ...x }; } catch(_){} }
-      if (!x || typeof x.n !== 'string' || !x.n.trim()) continue;
-      const o = { n: x.n.trim(), c: String(x.c || x.n).trim(), m: String(x.m || '').trim(), mt: x.mat || null, propio: true };
-      const L = x.t === 'cub' ? cub : mel, i = L.findIndex(c => norm(c.n) === norm(o.n)); if (i >= 0) L[i] = { ...L[i], ...o }; else L.push(o);
-    }
-  } catch(e){ console.error(e); }
-  for (const [mt, [t, esp]] of Object.entries(CUB_TIPOS)) for (const col of ['blanco', 'negro', 'beige']){
-    const cc = mt === 'sinterizada' ? { blanco: 'blanca', negro: 'negra', beige: 'beige' }[col] : col;
-    cub.push({ n: `${t} ${cc}`, c: `${t} ${cc}`, m: '__g', mt, gen: true });
-  }
-  CATALOGO.mel = mel; CATALOGO.cub = cub;
-  CATALOGO.marcas = [...new Set(mel.map(c => c.m).filter(Boolean))].sort((a, b) => b.length - a.length);
-  CATALOGO.idx = new Map(mel.map(c => [norm(c.n), c]));
-}
-/* marca de un color de melamina: la del catálogo; si no está, la marca conocida con que termina el nombre */
-function marcaDeColor(n){
-  const c = CATALOGO.idx.get(norm(n)); if (c && c.m) return c.m;
-  const k = norm(n), b = CATALOGO.marcas.find(m => k.endsWith(' ' + norm(m)));
-  return b || Q.marcaDe(n);
-}
-const espCub = c => c && c.mt && CUB_TIPOS[c.mt] ? CUB_TIPOS[c.mt][1] : 20;
-
-/* tipos de precio: cada uno arma la clave con que el cotizador lo busca, igual que como lo nombra el diseñador */
-const TIPOS = [['melamina', 'Melamina'], ['canto', 'Tapacanto'], ['corredera', 'Correderas'], ['herraje', 'Bisagras, patas y tiradores'], ['gola', 'Perfil gola'],
-  ['zocalo', 'Zócalo'], ['cubierta', 'Cubierta'], ['respaldo', 'Respaldo completo'], ['regrueso', 'Regrueso de cubierta'], ['led', 'Luz LED'], ['otro', 'Otro']];
-const TIPOS_ALTA = TIPOS.filter(t => t[0] !== 'regrueso');   // el regrueso ya va en el metro lineal de cubierta
-const CUBS = ['cubierta', 'respaldo', 'regrueso'];
-const ESP_MEL = [15, 18], ESP_CANTO = [0.45, 1, 1.5, 2], LARGOS_CORR = [25, 30, 35, 40, 45, 50, 55, 60];
-const HERR_FIJOS = [['Bisagra cazoleta 35 mm', 'unidad', 'Bisagra cazoleta 35 mm'], ['Bisagra cazoleta 35 mm 165° (macro apertura)', 'unidad', 'Bisagra 165° (macro apertura)'],
-  ['Pata regulable 10.0 cm', 'juego de 4', 'Patas regulables 10 cm'], ['Pata regulable 15.0 cm', 'juego de 4', 'Patas regulables 15 cm'], ['Tirador de asa 14 cm', 'unidad', 'Tirador de asa 14 cm']];
-const GOLAS = [['Perfil gola de aluminio C', 'Perfil C'], ['Perfil gola de aluminio L', 'Perfil L'], ['Perfil gola módulo alto', 'Perfil para módulo alto'], ['Manilla gola para aéreo', 'Manilla gola para aéreo']];
-const LEDS = [['rollo 10 m', 'Tira LED, rollo de 10 m', 'rollo'], ['rollo 5 m', 'Tira LED, rollo de 5 m', 'rollo'], ['perfil', 'Perfil de aluminio para LED (2 m)', 'perfil'],
-  ['fuente', 'Fuente de poder 100 W', 'unidad'], ['sensor', 'Sensor de encendido', 'unidad']];
-const mm = v => `${fmt(v, 2)} mm`;
-function armar(tipo, f){
-  f = f || {};
-  switch (tipo){
-    case 'melamina': return f.color
-      ? { cat: 'tablero', clave: claveDe('tablero', f.color, f.E), nombre: `Melamina ${f.color} ${mm(f.E)}`, unidad: 'plancha', E: +f.E || null }
-      : { cat: 'tablero', clave: claveDe('tablero-marca', f.marca, f.E), nombre: `Melamina ${f.marca} ${mm(f.E)}, todos los colores`, unidad: 'plancha', E: +f.E || null };
-    case 'canto': {
-      const es = f.esp !== '' && f.esp != null && +f.esp > 0 ? +f.esp : null, et = es ? ' ' + mm(es) : '';
-      if (f.marca === '*') return { cat: 'canto', clave: claveDe('canto', '*', es), nombre: `Tapacanto${et}, cualquier color`, unidad: 'metro', E: es };
-      if (!f.color) return { cat: 'canto', clave: claveDe('canto-marca', f.marca, es), nombre: `Tapacanto ${f.marca}${et}, todos los colores`, unidad: 'metro', E: es };
-      return { cat: 'canto', clave: claveDe('canto', f.color, es), nombre: `Tapacanto ${f.color}${et}`, unidad: 'metro', E: es };
-    }
-    case 'corredera': { const n = `Corredera ${f.tipo === 'oculta' ? 'oculta' : 'telescópica'} ${+f.largo || 50} cm`; return { cat: 'herraje', clave: claveDe('herraje', n), nombre: n, unidad: 'par' }; }
-    case 'herraje': { const h = HERR_FIJOS.find(x => x[0] === f.item) || HERR_FIJOS[0]; return { cat: 'herraje', clave: claveDe('herraje', h[0]), nombre: h[2], unidad: h[1] }; }
-    case 'gola': { const n = `${f.perfil || GOLAS[0][0]} ${f.color || 'negro'}`; return { cat: 'herraje', clave: claveDe('herraje', n), nombre: n, unidad: 'barra de 320 cm' }; }
-    case 'zocalo': { const n = `Zócalo PVC ${f.color || 'aluminio'} 10 mm`; return { cat: 'zocalo', clave: claveDe('zocalo', n), nombre: n, unidad: 'tira de 200 cm' }; }
-    case 'cubierta': case 'respaldo': case 'regrueso': {
-      const mat = +f.E > 0 ? `${f.color} ${fmt(f.E, 0)} mm` : String(f.color || ''), E = +f.E || null;
-      if (tipo === 'cubierta') return { cat: 'cubierta', clave: claveDe('cubierta', mat), nombre: `Cubierta ${mat}`, unidad: 'metro lineal', E };
-      if (tipo === 'respaldo'){ const cl = f.clase === 'bajo' ? 'bajo' : 'completo';
-        return { cat: 'cubierta', clave: claveDe('cubierta', `respaldo ${cl} ${mat}`), nombre: `Respaldo ${cl} ${mat}`, unidad: 'metro lineal', E }; }
-      return { cat: 'cubierta', clave: claveDe('cubierta', 'regrueso ' + mat), nombre: `Regrueso ${mat}`, unidad: 'metro', E };
-    }
-    case 'led': { const x = LEDS.find(v => v[0] === f.item) || LEDS[0]; return { cat: 'led', clave: claveDe('led', x[0]), nombre: x[1], unidad: x[2] }; }
-    default: return { cat: 'otro', clave: claveDe('herraje', f.nombre), nombre: String(f.nombre || '').trim(), unidad: String(f.unidad || 'unidad').trim() || 'unidad' };
-  }
-}
-/* tipo y datos de un precio guardado sin ellos (precios antiguos), o de un ítem del proyecto */
-function inferir(d){
-  const n = String(d.nombre || '').trim(), cat = d.cat, k = String(d.clave || ''); let m;
-  if (k.startsWith('tablero-marca|') && (m = n.match(/^(?:Melamina )?(.+?) (\d+(?:[.,]\d+)?) mm/))) return ['melamina', { marca: m[1], color: '', E: num(m[2]) }];
-  if (cat === 'tablero' && (m = n.replace(/^Melamina /, '').match(/^(.+) (\d+(?:[.,]\d+)?) mm$/))) return ['melamina', { marca: marcaDeColor(m[1]), color: m[1], E: num(m[2]) }];
-  if (cat === 'canto'){
-    if (n === '*' || /cualquier/i.test(n)) return ['canto', { marca: '*', color: '', esp: d.E || '' }];
-    const c = n.replace(/^(Canto|Tapacanto)\s+/i, '').replace(/ \d+(?:[.,]\d+)? mm$/, '');
-    return ['canto', { marca: marcaDeColor(c), color: c, esp: d.E || '' }];
-  }
-  if ((m = n.match(/^Corredera (oculta|telescópica) (\d+(?:[.,]\d+)?) cm$/))) return ['corredera', { tipo: m[1] === 'oculta' ? 'oculta' : 'telescopica', largo: num(m[2]) }];
-  { const h = HERR_FIJOS.find(x => x[0] === n || x[2] === n); if (h) return ['herraje', { item: h[0] }]; }
-  if ((m = n.match(/^(Perfil gola de aluminio C|Perfil gola de aluminio L|Perfil gola módulo alto|Manilla gola para aéreo) (natural|negro)$/))) return ['gola', { perfil: m[1], color: m[2] }];
-  if ((m = n.match(/^Zócalo PVC (aluminio|negro) 10 mm$/))) return ['zocalo', { color: m[1] }];
-  if (cat === 'cubierta'){
-    const rs = n.match(/^Respaldo (bajo|completo) /i), rg = /^Regrueso /i.test(n), r = n.replace(/^(Cubierta|Regrueso|Respaldo (bajo|completo)) /i, '');
-    m = r.match(/^(.+) (\d+(?:[.,]\d+)?) mm$/); const f = m ? { color: m[1], E: num(m[2]) } : { color: r, E: '' };
-    return rs ? ['respaldo', { ...f, clase: rs[1].toLowerCase() }] : [rg ? 'regrueso' : 'cubierta', f];
-  }
-  if (cat === 'led'){ const x = LEDS.find(v => k === claveDe('led', v[0])); if (x) return ['led', { item: x[0] }]; }
-  return ['otro', { nombre: n, unidad: d.unidad || 'unidad' }];
-}
-/* precio de una línea: el suyo exacto y, si no hay, el de la marca o el general */
-function candidatas(l){
-  const f = l.f || {}, out = [[l.clave, '']];
-  if (l.tipo === 'melamina' && f.color){ const mc = f.marca || marcaDeColor(f.color); if (mc) out.push([armar('melamina', { marca: mc, color: '', E: f.E }).clave, `${mc}, todos los colores`]); }
-  if (l.tipo === 'canto' && f.color){
-    const mc = f.marca || marcaDeColor(f.color);
-    if (mc) out.push([armar('canto', { marca: mc, color: '', esp: f.esp }).clave, `tapacanto ${mc}, todos los colores`]);
-    out.push([armar('canto', { marca: '*', esp: f.esp }).clave, 'tapacanto de cualquier color'], [claveDe('canto', 'Canto ' + f.color), ''], [claveDe('canto', '*'), 'tapacanto de cualquier color']);
-  }
-  return out;
-}
+/* tipos de material, claves, catálogos y formulario: comun/materiales.js (los mismos del inventario) */
+const M = window.PalmiraMateriales, S = window.PalmiraStock;
+let INV = new Map();   // inventario del taller, para avisar qué falta al pasar a fabricación
+const { norm, claveDe, idDe, CATALOGO, cargarCatalogos, marcaDeColor, espCub, TIPOS, TIPOS_ALTA, CUBS, armar, inferir, tipoDe, candidatas, OPC, camposHTML, leerCampos, faltaForm } = M;
 function precioDe(l){
   for (const [k, desde] of candidatas(l)){ const p = PRECIOS.get(k); if (p && +p.precio > 0) return { precio: +p.precio, desde: desde || p.nombre, exacto: k === l.clave }; }
   return null;
 }
 
 /* ---------- líneas de materiales a partir del proyecto ---------- */
-function lineasDe(c){
-  const L = [], add = (tipo, f, o) => { const a = armar(tipo, f); L.push({ id: 'l' + L.length, excluir: false, manual: false, precio: 0, tipo, f: copia(f), cat: a.cat, clave: a.clave, nombre: a.nombre, unidad: a.unidad, ...o }); };
-  for (const t of c.tableros) add('melamina', { marca: marcaDeColor(t.mat), color: t.mat, E: t.E }, { mat: t.mat, E: t.E, cant: t.planchas,
-    detalle: `${t.piezas} piezas, ${fmt(t.m2, 2)} m², ${t.uso} % de aprovechamiento (plancha de ${fmt(t.tablero[0], 0)} × ${fmt(t.tablero[1], 0)})${t.noCaben ? ` · ${t.noCaben} piezas no caben en la plancha` : ''}` });
-  for (const k of c.cantos){ const col = String(k.nombre).replace(/^Canto\s+/i, ''); add('canto', { marca: marcaDeColor(col), color: col, esp: k.esp || '' }, { cant: Math.ceil(k.m), detalle: `${fmt(k.m)} m con 5 cm extra por lado` }); }
-  for (const h of c.herrajes){ const [t, f] = inferir({ cat: 'herraje', nombre: h.nombre }); add(t, f, { ...(t === 'herraje' ? {} : { nombre: h.nombre }), cant: h.cant, unidad: h.unidad, detalle: h.detalle }); }
-  if (c.zocalo){ const [t, f] = inferir({ cat: 'zocalo', nombre: c.zocalo.nombre }); add(t, f, { nombre: c.zocalo.nombre, cant: c.zocalo.cant, unidad: c.zocalo.unidad, detalle: `${fmt(c.zocalo.m, 2)} m` }); }
-  for (const cu of c.cubiertas){
-    const m = String(cu.mat).match(/^(.+) (\d+(?:[.,]\d+)?) mm$/), f = m ? { color: m[1], E: num(m[2]) } : { color: cu.mat, E: '' };
-    const ms = v => fmt(v / 1000, 2);
-    /* el metro lineal de cubierta incluye respaldo bajo y regrueso; el respaldo completo va aparte, por metro lineal */
-    const inc = [cu.respMl > 0 ? 'respaldo bajo' : '', cu.regrueso > 0 ? 'regrueso' : ''].filter(Boolean);
-    if (cu.ml > 0) add('cubierta', f, { cant: cu.ml, detalle: `${cu.tramos.map(ms).join(' + ')} m, medidos por el lado de la pared${inc.length ? '; incluye ' + inc.join(' y ') : ''} (marmolería)` });
-    if (cu.respCompMl > 0) add('respaldo', { ...f, clase: 'completo' }, { cant: cu.respCompMl, detalle: 'Entre los muebles bajos y los aéreos' });
-  }
-  if (c.led){
-    const l = c.led, tono = l.tono ? ` ${fmt(l.tono, 0)} K` : '';
-    if (l.rollos10) add('led', { item: 'rollo 10 m' }, { nombre: `Tira LED${tono}, rollo de 10 m`, cant: l.rollos10, detalle: `${fmt(l.metros)} m de tira en total` });
-    if (l.rollos5) add('led', { item: 'rollo 5 m' }, { nombre: `Tira LED${tono}, rollo de 5 m`, cant: l.rollos5, detalle: '' });
-    if (l.perfiles) add('led', { item: 'perfil' }, { cant: l.perfiles, detalle: '' });
-    if (l.fuentes) add('led', { item: 'fuente' }, { cant: l.fuentes, detalle: '' });
-    if (l.sensores) add('led', { item: 'sensor' }, { cant: l.sensores, detalle: '' });
-  }
-  for (const l of L){ if (l.cat === 'otro') l.cat = 'herraje'; const p = precioDe(l); if (p) l.precio = p.precio; }
-  return L;
-}
+const lineasDe = c => M.lineasDe(c, precioDe);
 /* descripción para el cliente, a partir del diseño */
 function descripcionDe(c){
   const ms = c.modulos, aer = ms.filter(m => m.tipo === 'MA01').length, tor = ms.filter(m => m.tipo === 'MT01').length, baj = ms.length - aer - tor;
@@ -679,7 +553,7 @@ function pintarLista(){
       <span class="nro">${c.numero ? 'N° ' + String(c.numero).padStart(4, '0') : 'Sin número'}${c.version > 1 ? ` <span class="mut peq">v${c.version}</span>` : ''}</span>
       <span><b>${esc((c.cliente && c.cliente.nombre) || 'Sin cliente')}</b> · ${esc((c.proyecto && c.proyecto.nombre) || '')}</span>
       <span class="tot">${c.resumen ? peso(c.resumen.total) : ''}</span>
-      <span class="sub"><span class="chip ${esc(c.estado)}">${esc({ borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada' }[c.estado] || c.estado)}</span> · ${esc(fecha(c.actualizada))}${c.creadoPor ? ' · ' + esc(String(c.creadoPor).split('@')[0]) : ''}</span>
+      <span class="sub"><span class="chip ${esc(c.estado)}">${esc(S.ESTADOS[c.estado] || c.estado)}</span> · ${esc(fecha(c.actualizada))}${c.creadoPor ? ' · ' + esc(String(c.creadoPor).split('@')[0]) : ''}</span>
     </button>`).join('')
     : `<div class="card"><p class="mut" style="margin:0">${LISTA.length ? 'No hay cotizaciones con ese filtro.' : 'Todavía no hay cotizaciones. Abre un proyecto en el diseñador y toca <b>Cotizar</b>, o empieza una en blanco.'}</p></div>`;
 }
@@ -700,7 +574,10 @@ function editar(c, manif){
 function pintarEditor(){
   const c = COT;
   $('#e-tit').textContent = c.numero ? `Cotización N° ${String(c.numero).padStart(4, '0')}${c.version > 1 ? ' v' + c.version : ''}` : 'Cotización nueva';
-  $('#e-chip').textContent = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada' }[c.estado] || c.estado; $('#e-chip').className = 'chip ' + c.estado;
+  $('#e-chip').textContent = S.ESTADOS[c.estado] || c.estado; $('#e-chip').className = 'chip ' + c.estado;
+  const di = c.inventario && c.inventario.lineas;
+  $('#e-inv').textContent = di && di.length ? `Descontó ${di.length} material${di.length > 1 ? 'es' : ''} del inventario (${fecha(c.inventario.actualizado)}). Si cambias las líneas, al guardar se ajusta.`
+    : 'Aceptada: con el abono, reserva sus materiales. En fabricación: los descuenta del inventario.';
   $$('[data-c]', $('#v-editar')).forEach(el => { el.value = get(c, el.dataset.c) || ''; });
   $$('[data-n]', $('#v-editar')).forEach(el => { const v = get(c, el.dataset.n); el.value = v ? fmt(v, 2) : ''; });
   $('#e-fijodia-h').textContent = `Del mes: ${peso(fijosMes(AJ))} ÷ ${fmt(AJ.diasMes, 0)} días`;
@@ -825,24 +702,55 @@ async function guardar(){
   const b = $('#b-guardar'); b.disabled = true; $('#e-est').textContent = 'Guardando…';
   try {
     const c = COT;
+    const ref = c.id ? DB.collection(COL.cot).doc(c.id) : DB.collection(COL.cot).doc();
+    /* inventario: en fabricación o terminada descuenta sus materiales; si vuelve a otro estado los devuelve; si cambian las líneas, ajusta */
+    const { cambios, lineas } = S.diferencia(c);
+    if (cambios.length && !confirm(textoInventario(c, cambios))){ $('#e-est').textContent = 'No se guardó.'; return; }
     if (!c.numero) c.numero = await siguienteNumero();
+    let movidos = [];
+    if (cambios.length){
+      const r0 = { id: ref.id, numero: c.numero, nombre: (c.proyecto && c.proyecto.nombre) || (c.cliente && c.cliente.nombre) || '' };
+      const sale = cambios.filter(x => x.cant < 0), vuelve = cambios.filter(x => x.cant > 0), quien = (N.usuario && N.usuario.email) || '';
+      if (sale.length) movidos = movidos.concat(await S.mover(DB, sale, { ...r0, tipo: 'fabricacion' }, quien).then(() => sale));
+      if (vuelve.length) movidos = movidos.concat(await S.mover(DB, vuelve, { ...r0, tipo: 'devolucion' }, quien).then(() => vuelve));
+      c.inventario = lineas.length ? { lineas, actualizado: Date.now() } : null;
+    }
     c.actualizada = Date.now(); c.resumen = calcular(c);
     const datos = copia(c); delete datos.id;
-    const ref = c.id ? DB.collection(COL.cot).doc(c.id) : DB.collection(COL.cot).doc();
-    await ref.set(datos); c.id = ref.id;
+    try { await ref.set(datos); }
+    catch(err){   // no quedó guardada: se deshace lo movido en el inventario
+      if (movidos.length) try { await S.mover(DB, movidos.map(x => ({ ...x, cant: -x.cant })), { tipo: 'ajuste', id: ref.id, numero: c.numero, nota: 'Se deshizo: la cotización no se pudo guardar' }, (N.usuario && N.usuario.email) || ''); } catch(_){}
+      throw err;
+    }
+    c.id = ref.id;
     if (MANIF && MANIF.length < 900000){ await DB.collection(COL.cot).doc(c.id).collection('archivos').doc('proyecto').set({ j: MANIF, guardado: Date.now() }); MANIF = null; }
     SUCIO = false; pintarEditor(); $('#e-est').textContent = 'Guardada.';
   } catch(err){ console.error(err); $('#e-est').textContent = 'No se pudo guardar: ' + N.errorNube(err); }
   finally { b.disabled = false; }
 }
+/* qué se va a mover en el inventario, para confirmarlo antes de guardar */
+function textoInventario(c, cambios){
+  const sale = cambios.filter(x => x.cant < 0), vuelve = cambios.filter(x => x.cant > 0), L = (xs, f) => xs.slice(0, 14).map(f).join('\n') + (xs.length > 14 ? `\n… y ${xs.length - 14} más` : '');
+  const ln = x => { const i = INV.get(x.clave), hay = i ? +i.cant || 0 : 0, n = Math.abs(x.cant), falta = x.cant < 0 && hay < n;
+    const u = Math.abs(n - 1) < 1e-9 ? x.unidad : ({ plancha: 'planchas', metro: 'metros', 'metro lineal': 'metros lineales', par: 'pares', unidad: 'unidades', rollo: 'rollos', perfil: 'perfiles' }[x.unidad] || x.unidad);
+    return `• ${fmt(n, 2)} ${u} · ${x.nombre}${x.cant < 0 ? ` (hay ${fmt(hay, 2)}${falta ? `, faltan ${fmt(n - Math.max(0, hay), 2)}` : ''})` : ''}`; };
+  let t = '';
+  if (sale.length) t += `${c.inventario && c.inventario.lineas ? 'Se descuenta además' : 'Al pasar a ' + S.ESTADOS[c.estado].toLowerCase() + ' se descuenta'} del inventario:\n${L(sale, ln)}\n\n`;
+  if (vuelve.length) t += `Vuelve al inventario:\n${L(vuelve, ln)}\n\n`;
+  if (sale.some(x => { const i = INV.get(x.clave); return !i || +i.cant < Math.abs(x.cant); })) t += 'Lo que falta queda en negativo y aparece en la lista de compras.\n\n';
+  return t + '¿Guardar?';
+}
 $('#b-duplicar').addEventListener('click', async () => {
   if (SUCIO && !confirm('La versión actual tiene cambios sin guardar. ¿Crear la nueva versión igual (sin esos cambios en la anterior)?')) return;
-  const c = copia(COT); delete c.id; c.version = (+COT.version || 1) + 1; c.estado = 'borrador'; c.creada = Date.now(); c.creadoPor = (N.usuario && N.usuario.email) || '';
+  const c = copia(COT); delete c.id; delete c.inventario; c.version = (+COT.version || 1) + 1; c.estado = 'borrador'; c.creada = Date.now(); c.creadoPor = (N.usuario && N.usuario.email) || '';
   editar(c, null); $('#e-est').textContent = `Versión ${c.version} (sin guardar). Mantiene el mismo número.`;
 });
 $('#b-borrar').addEventListener('click', async () => {
   if (!COT.id){ SUCIO = false; verVista('lista'); return; }
   if (!confirm('¿Borrar esta cotización? No se puede deshacer.')) return;
+  const desc = (COT.inventario && COT.inventario.lineas) || [];
+  if (desc.length && confirm(`Esta cotización descontó ${desc.length} material${desc.length > 1 ? 'es' : ''} del inventario. ¿Devolverlos al inventario?`))
+    try { await S.mover(DB, desc, { tipo: 'devolucion', id: COT.id, numero: COT.numero, nombre: 'Cotización borrada' }, (N.usuario && N.usuario.email) || ''); } catch(err){ alert('No se pudieron devolver: ' + N.errorNube(err)); return; }
   try { await DB.collection(COL.cot).doc(COT.id).delete(); SUCIO = false; COT = null; verVista('lista'); }
   catch(err){ alert('No se pudo borrar: ' + N.errorNube(err)); }
 });
@@ -898,53 +806,7 @@ $('#d-imp').addEventListener('click', () => {
 
 /* ---------- lista de precios ---------- */
 let EDIT = null, NP = { tipo: 'melamina', f: {} };
-const OPC = (vals, sel) => vals.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(t)}</option>`).join('');
-const selec = (id, opts, sel) => `<select class="in" id="${id}">${OPC(opts, sel)}</select>`;
 $('#np-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
-function camposHTML(t, f){
-  if (t === 'melamina' || t === 'canto' || CUBS.includes(t)){
-    const cub = CUBS.includes(t), L = cub ? CATALOGO.cub : CATALOGO.mel;
-    const ms = [...new Set(L.filter(c => c.m && c.m !== '__g').map(c => c.m))].sort((a, b) => a.localeCompare(b, 'es'));
-    const hayP = L.some(c => c.propio && !c.m);
-    let mOpts = (t === 'canto' ? [['*', 'Cualquier marca y color']] : []).concat(ms.map(m => [m, m]), hayP ? [['__p', 'Colores propios']] : [], cub ? [['__g', 'Sin color de catálogo']] : []);
-    let mk = f.marca != null && f.marca !== '' ? f.marca : '';
-    if (cub && !mk && f.color){ const c = L.find(x => norm(x.n) === norm(f.color)); mk = c ? (c.m || '__p') : '__g'; }
-    if (!mk) mk = t === 'canto' ? '*' : (mOpts[0] || [''])[0];
-    if (mk && !mOpts.some(o => o[0] === mk)) mOpts.push([mk, mk]);
-    const cs = L.filter(c => mk === '__p' ? c.propio && !c.m : c.m === mk).sort((a, b) => a.c.localeCompare(b.c, 'es'));
-    let cOpts = (cub || mk === '__p' ? [] : [['', 'Todos los colores de la marca']]).concat(cs.map(c => [c.n, c.c]));
-    if (f.color && !cOpts.some(o => norm(o[0]) === norm(f.color))) cOpts.push([f.color, f.color]);
-    const colSel = f.color ? (cOpts.find(o => norm(o[0]) === norm(f.color)) || [''])[0] : (cOpts[0] || [''])[0];
-    const esps = cub ? [12, 20] : t === 'canto' ? ESP_CANTO : ESP_MEL, ev0 = cub ? f.E : t === 'canto' ? f.esp : f.E, eL = esps.slice();
-    if (+ev0 > 0 && !eL.includes(+ev0)) eL.push(+ev0);
-    const ev = +ev0 > 0 ? +ev0 : cub ? espCub(L.find(c => c.n === colSel)) : t === 'canto' ? 0.45 : 18;
-    const marca = L.length ? `<label class="c">${cub ? 'Marca o tipo' : 'Marca'}${selec('np-marca', mOpts, mk)}</label>` : `<label class="c">Marca<input class="in" id="np-marca" value="${esc(mk)}"></label>`;
-    const color = L.length ? `<label class="c"${mk === '*' ? ' hidden' : ''}>Color${selec('np-color', cOpts, colSel)}</label>` : `<label class="c">Color<input class="in" id="np-color" value="${esc(f.color || '')}"></label>`;
-    return marca + color + `<label class="c">Espesor${selec('np-esp', eL.map(v => [v, mm(v)]), ev)}</label>`;
-  }
-  if (t === 'corredera') return `<label class="c">Tipo${selec('np-ct', [['telescopica', 'Telescópica'], ['oculta', 'Oculta']], f.tipo || 'telescopica')}</label>`
-    + `<label class="c">Largo${selec('np-cl', LARGOS_CORR.concat(+f.largo && !LARGOS_CORR.includes(+f.largo) ? [+f.largo] : []).map(v => [v, v + ' cm']), f.largo || 50)}</label>`;
-  if (t === 'herraje') return `<label class="c" style="grid-column:span 2">Herraje${selec('np-item', HERR_FIJOS.map(h => [h[0], h[2] + (h[1] === 'juego de 4' ? ' (juego de 4)' : '')]), f.item || HERR_FIJOS[0][0])}</label>`;
-  if (t === 'gola') return `<label class="c">Perfil${selec('np-gp', GOLAS, f.perfil || GOLAS[0][0])}</label><label class="c">Color${selec('np-gc', [['negro', 'Negro'], ['natural', 'Aluminio natural']], f.color || 'negro')}</label>`;
-  if (t === 'zocalo') return `<label class="c">Color${selec('np-zc', [['aluminio', 'Aluminio'], ['negro', 'Negro']], f.color || 'aluminio')}</label>`;
-  if (t === 'led') return `<label class="c" style="grid-column:span 2">Ítem${selec('np-item', LEDS.map(x => [x[0], x[1]]), f.item || LEDS[0][0])}</label>`;
-  return `<label class="c" style="grid-column:span 2">Nombre<span class="h">Tal como aparece en la cotización</span><input class="in" id="np-nom" value="${esc(f.nombre || '')}"></label>`
-    + `<label class="c">Unidad<span class="h">&nbsp;</span><input class="in" id="np-u" value="${esc(f.unidad || 'unidad')}"></label>`;
-}
-function leerCampos(t){
-  const v = id => { const el = $('#' + id); return el ? el.value : ''; };
-  switch (t){
-    case 'melamina': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
-    case 'canto': return v('np-marca') === '*' ? { marca: '*', color: '', esp: num(v('np-esp')) } : { marca: v('np-marca'), color: v('np-color'), esp: num(v('np-esp')) };
-    case 'cubierta': case 'regrueso': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
-    case 'respaldo': return { clase: 'completo', marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
-    case 'corredera': return { tipo: v('np-ct'), largo: num(v('np-cl')) };
-    case 'herraje': case 'led': return { item: v('np-item') };
-    case 'gola': return { perfil: v('np-gp'), color: v('np-gc') };
-    case 'zocalo': return { color: v('np-zc') };
-    default: return { nombre: v('np-nom').trim(), unidad: v('np-u').trim() || 'unidad' };
-  }
-}
 function pintarForm(){
   $('#np-tipo').value = NP.tipo; $('#np-campos').innerHTML = camposHTML(NP.tipo, NP.f); verForm();
 }
@@ -960,13 +822,6 @@ function verForm(){
       + (t === 'melamina' && !f.color ? ' <span class="mut">Vale para los colores de la marca que no tengan precio propio.</span>' : '')
       + (t === 'canto' && f.marca === '*' ? ' <span class="mut">Vale para los tapacantos de ese espesor que no tengan precio propio.</span>' : '')
       + (t === 'canto' && f.marca !== '*' && !f.color ? ' <span class="mut">Vale para los colores de la marca que no tengan precio propio.</span>' : '');
-}
-function faltaForm(t, f){
-  if ((t === 'melamina' || t === 'canto') && f.marca !== '*' && !f.marca && !f.color) return 'Elige la marca o el color.';
-  if ((t === 'melamina') && !(f.E > 0)) return 'Elige el espesor.';
-  if (CUBS.includes(t) && !f.color) return 'Elige el color de la cubierta.';
-  if (t === 'otro' && !f.nombre) return 'Escribe el nombre, tal como aparece en la cotización.';
-  return '';
 }
 $('#np-tipo').addEventListener('change', () => { NP = { tipo: $('#np-tipo').value, f: {} }; pintarForm(); });
 $('#np-card').addEventListener('change', e => {
@@ -1004,7 +859,6 @@ function editarPrecio(doc){
   $('#np-msg').textContent = `Editando: ${doc.nombre}`; $('#np-card').style.outline = '3px solid var(--cut)'; verForm();
   $('#np-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#np-p').focus({ preventScroll: true }), 350);
 }
-const tipoDe = p => p.tipo && TIPOS.some(x => x[0] === p.tipo) ? p.tipo : inferir(p)[0];
 function pintarPrecios(){
   const q = norm($('#p-buscar').value), ls = [...PRECIOS.values()].filter(p => !q || norm(p.nombre).includes(q));
   $('#p-iva').textContent = AJ.preciosConIva === 'no' ? 'Precios sin IVA.' : 'Precios con IVA, como en la boleta o factura.';
@@ -1088,7 +942,8 @@ async function arrancar(){
   $('#con-cuenta').hidden = false;
   try { await cargarAjustes(); } catch(e){ console.error(e); }
   const preciosListos = escucharPrecios(); escucharLista();
-  const catalogosListos = cargarCatalogos().then(() => { if (VISTA === 'precios') pintarForm(); });
+  DB.collection('inventario').onSnapshot(q => { INV = new Map(q.docs.map(d => [d.data().clave, d.data()])); }, e => console.error(e));
+  const catalogosListos = cargarCatalogos(DB).then(() => { if (VISTA === 'precios') pintarForm(); });
   const d = desdeDisenador();
   if (d){
     await preciosListos; await catalogosListos;
