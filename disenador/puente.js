@@ -180,6 +180,16 @@
     location.href = '../optimizador/?desde=disenador';
     return true;
   };
+  // proyecto que pasa al cotizador (con la foto del diseño, si se pudo sacar)
+  window.PALMIRA_COTIZAR = (txt, foto) => {
+    try { localStorage.setItem('palmira-taller:a-cotizar', JSON.stringify({ manifiesto: txt, foto: foto || '' })); }
+    catch(_){
+      try { localStorage.setItem('palmira-taller:a-cotizar', JSON.stringify({ manifiesto: txt, foto: '' })); }
+      catch(__){ alert('No se pudo pasar el proyecto al cotizador: el proyecto es demasiado grande para este navegador.'); return false; }
+    }
+    location.href = '../cotizador/?desde=disenador';
+    return true;
+  };
   // en la base de datos del taller caben documentos más grandes que en Claude (proyectos de SketchUp completos)
   window.PALMIRA_MAX_DOC = 750000;
 
@@ -194,6 +204,15 @@
       g.style.display = 'none'; g.after(e);
     }).catch(() => {});
 
+    const bc = document.getElementById('b-cotizar');
+    if (bc) bc.addEventListener('click', async () => {
+      const pre = document.getElementById('json'), txt = pre ? pre.textContent : '', st = document.getElementById('s-exp');
+      let ok = false; try { const j = JSON.parse(txt); ok = j && Array.isArray(j.muebles) && j.muebles.length > 0; } catch(_){}
+      if (!ok){ if (st) st.textContent = 'Todavía no hay muebles para cotizar.'; return; }
+      bc.disabled = true; if (st) st.textContent = 'Preparando la foto del proyecto…';
+      let foto = null; try { if (typeof window.palmiraFoto === 'function') foto = await window.palmiraFoto(1400); } catch(_){}
+      bc.disabled = false; window.PALMIRA_COTIZAR(txt, foto);
+    });
     const b = document.getElementById('b-optim');
     if (!b) return;
     b.addEventListener('click', () => {
