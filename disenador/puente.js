@@ -173,6 +173,16 @@
     N.alCambiar(u => { if ((u ? u.uid : null) !== antes) location.reload(); });
   }).catch(() => {});
 
+  // proyecto que pasa al optimizador (del diseñador o de SketchUp): queda en este equipo y se abre allá
+  window.PALMIRA_CORTAR = txt => {
+    try { localStorage.setItem('palmira-taller:desde-disenador', txt); }
+    catch(_){ alert('No se pudo pasar el proyecto al optimizador: descárgalo y ábrelo allá con «Abrir proyecto SketchUp».'); return false; }
+    location.href = '../optimizador/?desde=disenador';
+    return true;
+  };
+  // en la base de datos del taller caben documentos más grandes que en Claude (proyectos de SketchUp completos)
+  window.PALMIRA_MAX_DOC = 750000;
+
   document.addEventListener('DOMContentLoaded', () => {
     // sin la cuenta del taller el proyecto queda solo en este navegador: botón para entrar junto a «Guardar»
     N.nube().then(() => {
@@ -192,9 +202,7 @@
       let ok = false;
       try { const j = JSON.parse(txt); ok = j && Array.isArray(j.muebles) && j.muebles.length > 0; } catch(_){}
       if (!ok){ if (st) st.textContent = 'Todavía no hay muebles para cortar.'; return; }
-      try { localStorage.setItem('palmira-taller:desde-disenador', txt); }
-      catch(_){ if (st) st.textContent = 'No se pudo pasar el proyecto: usa Descargar proyecto y ábrelo en el optimizador.'; return; }
-      location.href = '../optimizador/?desde=disenador';
+      window.PALMIRA_CORTAR(txt);
     });
   });
 })();
