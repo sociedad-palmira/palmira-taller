@@ -226,6 +226,12 @@ table.t small{display:block;color:var(--muted);font-size:13px}
           <label class="c">Gasto fijo por día<span class="h" id="e-fijodia-h"></span><input class="in num" data-n="fijosDia" inputmode="numeric"></label>
           <label class="c">Plazo de entrega<span class="h">Días hábiles</span><input class="in num" data-n="cond.plazo" inputmode="numeric"></label>
         </div>
+        <h3>Cubierta e instalación de luz</h3>
+        <div class="grid g4">
+          <label class="c">Mano de obra cubierta<span class="h" id="e-mocub-h">&nbsp;</span><input class="in num" id="e-mocub" inputmode="numeric" placeholder="$"></label>
+          <label class="c">Instalación luz LED<span class="h">Precio de este proyecto</span><input class="in num" data-n="instLed" inputmode="numeric" placeholder="$"></label>
+          <div style="display:flex;align-items:flex-end"><button class="btn sm" type="button" id="e-mocub-auto" hidden>Igual que la cubierta</button></div>
+        </div>
         <h3>Utilidad según el proyecto</h3>
         <div class="fila"><div class="nivel" id="e-niveles"></div><label class="c" style="flex-direction:row;align-items:center;gap:8px">Otro %<input class="in num" data-n="utilidadPct" inputmode="decimal" style="width:90px"></label></div>
       </div>
@@ -524,16 +530,22 @@ function calcular(c){
   const variables = mat * (+c.variablesPct || 0) / 100;
   const mo = (+c.mo.diasMaestro || 0) * (+c.mo.valorMaestro || 0) + (+c.mo.diasAyudante || 0) * (+c.mo.valorAyudante || 0);
   const fijos = (+c.dias || 0) * (+c.fijosDia || 0);
-  const costo = mat + variables + mo + fijos, utilidad = costo * (+c.utilidadPct || 0) / 100, neto = costo + utilidad;
+  /* mano de obra de la cubierta: igual a lo que cuesta la cubierta (con respaldos y regrueso), salvo que se escriba otro valor.
+     Las cotizaciones hechas antes de este campo no lo tienen y quedan como estaban. Instalación de luz: valor escrito a mano.
+     Se cuentan igual que los materiales para el IVA, pero sin gastos variables. */
+  const cubBruto = lin.filter(l => l.cat === 'cubierta').reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
+  const moCubBruto = !('moCub' in c) ? 0 : c.moCub == null ? cubBruto : +c.moCub || 0, ledBruto = +c.instLed || 0;
+  const aNeto = v => sumarIva && conIva ? v / ivaF : v, moCub = aNeto(moCubBruto), instLed = aNeto(ledBruto);
+  const costo = mat + variables + mo + fijos + moCub + instLed, utilidad = costo * (+c.utilidadPct || 0) / 100, neto = costo + utilidad;
   const iva = sumarIva ? neto * (ivaF - 1) : 0, sinRed = neto + iva, red = +c.redondeo || 1, total = Math.ceil(sinRed / red - 1e-9) * red;
-  return { matBruto, mat, variables, mo, fijos, costo, utilidad, neto, iva, total, faltan: lin.filter(l => !(+l.precio > 0)).length };
+  return { matBruto, mat, variables, mo, fijos, cubBruto, moCubBruto, moCub, ledBruto, instLed, costo, utilidad, neto, iva, total, faltan: lin.filter(l => !(+l.precio > 0)).length };
 }
 
 /* ---------- nueva cotización ---------- */
 function nueva(desde){
   const c = { numero: null, version: 1, estado: 'borrador', creada: Date.now(), actualizada: Date.now(),
     cliente: { nombre: '', telefono: '', correo: '', direccion: '' }, proyecto: { nombre: '', descripcion: '', origen: 'manual', exportado: '', disenoId: '' },
-    foto: '', lineas: [], dias: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
+    foto: '', lineas: [], dias: 0, moCub: null, instLed: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
     variablesPct: +AJ.variablesPct || 0, fijosDia: Math.round(fijoDia(AJ)), utilidadPct: (AJ.niveles[0] || { p: 30 }).p,
     iva: AJ.iva, preciosConIva: AJ.preciosConIva, redondeo: +AJ.redondeo || 1,
     cond: { plazo: 0, validez: +AJ.validez || 15, pago: AJ.pago, incluye: AJ.incluye, noIncluye: AJ.noIncluye, notas: '' },
@@ -693,6 +705,15 @@ $('#v-editar').addEventListener('input', e => {
   }
 });
 function cambio(){ SUCIO = true; pintarResumen(); pintarEstado(); }
+function pintarMoCub(r){
+  const c = COT, auto = c.moCub == null && 'moCub' in c, inp = $('#e-mocub');
+  if (document.activeElement !== inp) inp.value = auto ? (r.cubBruto > 0 ? fmt(r.cubBruto, 0) : '') : (+c.moCub ? fmt(c.moCub, 0) : '');
+  $('#e-mocub-h').textContent = auto ? (r.cubBruto > 0 ? 'Igual que la cubierta' : 'Sin cubierta en la cotización') : `Escrita a mano · cubierta: ${peso(r.cubBruto)}`;
+  $('#e-mocub-auto').hidden = auto || !(r.cubBruto > 0);
+}
+$('#e-mocub').addEventListener('input', e => { const v = e.target.value.trim(); COT.moCub = v === '' ? null : num(v); cambio(); });
+$('#e-mocub').addEventListener('blur', () => pintarMoCub(calcular(COT)));
+$('#e-mocub-auto').addEventListener('click', () => { COT.moCub = null; cambio(); });
 function pintarEstado(){ $('#e-est').textContent = SUCIO ? 'Sin guardar' : (COT.actualizada ? 'Guardada ' + fecha(COT.actualizada) : ''); }
 function pintarResumen(){
   const c = COT, r = calcular(c), sumar = c.iva === 'sumar', ivaTxt = sumar && c.preciosConIva !== 'no';
@@ -702,6 +723,8 @@ function pintarResumen(){
     fila(`Gastos variables <span class="mut peq">(${fmt(c.variablesPct)} % de materiales)</span>`, peso(r.variables)) +
     fila(`Mano de obra <span class="mut peq">(maestro ${fmt(c.mo.diasMaestro, 2)} d × ${peso(c.mo.valorMaestro)} + ayudante ${fmt(c.mo.diasAyudante, 2)} d × ${peso(c.mo.valorAyudante)})</span>`, peso(r.mo)) +
     fila(`Gastos fijos <span class="mut peq">(${fmt(c.dias, 2)} d × ${peso(c.fijosDia)})</span>`, peso(r.fijos)) +
+    (r.moCubBruto > 0 ? fila(`Mano de obra cubierta${ivaTxt ? ` <span class="mut peq">(${peso(r.moCubBruto)} con IVA)</span>` : ''}`, peso(r.moCub)) : '') +
+    (r.ledBruto > 0 ? fila(`Instalación luz LED${ivaTxt ? ` <span class="mut peq">(${peso(r.ledBruto)} con IVA)</span>` : ''}`, peso(r.instLed)) : '') +
     '<span class="sep"></span>' + fila('<b>Costo total</b>', `<b>${peso(r.costo)}</b>`) +
     fila(`Utilidad <span class="mut peq">(${fmt(c.utilidadPct)} %)</span>`, peso(r.utilidad)) +
     (sumar ? fila('IVA 19 %', peso(r.iva)) : '') +
@@ -709,6 +732,7 @@ function pintarResumen(){
     (r.faltan ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">${r.faltan} línea${r.faltan > 1 ? 's' : ''} sin precio: el total todavía no está completo.</span>` : '') +
     (!(c.dias > 0) ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">Faltan los días de trabajo: sin eso no se suman la mano de obra ni los gastos fijos.</span>` : '');
   $('#e-tot').textContent = peso(r.total);
+  pintarMoCub(r);
 }
 
 /* foto */
