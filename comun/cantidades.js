@@ -1,0 +1,149 @@
+/* Palmira · cantidades de un proyecto (formato palmira-taller), para cotizar.
+   Sirve igual para los proyectos del diseñador y para los que vienen de SketchUp.
+   - Tableros: mismo dimensionado que el optimizador (franjas de guillotina, con veta, refilado y corte de sierra).
+   - Tapacantos: metros por canto, con 5 cm de más por cada lado (lo mismo que el optimizador).
+   - Herrajes en unidades de compra, como la lista de materiales del diseñador: patas en juegos de 4, correderas en pares,
+     perfiles gola en barras, zócalo en tiras, LED en rollos.
+   - Cubiertas y respaldos en m² (van a la marmolería); regrueso en metros. */
+(function (raiz){
+  const r1 = v => Math.round(v * 10) / 10;
+  const sinAcentos = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  /* tablero de un material: el que eligió el diseñador, o el primero que trae el archivo de SketchUp */
+  function tableroDe(raw, mat){
+    const aj = raw.configurador && raw.configurador.estado && raw.configurador.estado.aj;
+    if (aj && aj.tablero && +aj.tablero.L > 0 && +aj.tablero.A > 0) return [Math.max(+aj.tablero.L, +aj.tablero.A), Math.min(+aj.tablero.L, +aj.tablero.A)];
+    const m = (raw.materiales || []).find(x => x.nombre === mat);
+    const s = m && m.tableros && m.tableros[0];
+    const nums = s ? String(s).match(/\d+(?:[.,]\d+)?/g) : null;
+    if (nums && nums.length >= 2){ const a = parseFloat(nums[0].replace(',', '.')), b = parseFloat(nums[1].replace(',', '.')); return [Math.max(a, b), Math.min(a, b)]; }
+    return [2440, 1830];
+  }
+
+  /* dimensionado: igual que empacar() del optimizador, sin sobrantes */
+  function orientaciones(p, bd){
+    if (p.veta) return bd.vetaX ? [[p.L, p.A]] : [[p.A, p.L]];
+    const a = p.L >= p.A ? [p.L, p.A] : [p.A, p.L];
+    return [a, [a[1], a[0]]];
+  }
+  function colocar(bd, p, K){
+    const ops = orientaciones(p, bd);
+    for (const [w, h] of ops) for (const st of bd.strips) if (h <= st.h && st.x + w <= bd.Lb - bd.t){ st.x += w + K; bd.area += w * h; return true; }
+    for (const [w, h] of ops) if (bd.y + h <= bd.Ab - bd.t && bd.t + w <= bd.Lb - bd.t){ const st = { y: bd.y, h, x: bd.t }; bd.strips.push(st); bd.y += h + K; st.x += w + K; bd.area += w * h; return true; }
+    return false;
+  }
+  function planchas(piezas, Lb, Ab, K, T){
+    const alto = p => p.veta ? p.A : Math.min(p.L, p.A);
+    let pend = piezas.slice().sort((a, b) => alto(b) - alto(a) || Math.max(b.L, b.A) - Math.max(a.L, a.A));
+    const tabs = [], malas = [];
+    while (pend.length){
+      const bd = { Lb, Ab, t: T, vetaX: true, strips: [], y: T, area: 0 }, antes = pend.length;
+      pend = pend.filter(p => !colocar(bd, p, K));
+      if (pend.length === antes){ malas.push(...pend); break; }
+      tabs.push(bd);
+    }
+    return { n: tabs.length, uso: tabs.length ? tabs.reduce((s, b) => s + b.area, 0) / (tabs.length * Lb * Ab) : 0, noCaben: malas.length };
+  }
+  /* barras (perfiles, zócalo): primero el tramo más largo, en la primera barra donde quepa */
+  function barras(largos, barra, corte){
+    const bs = [];
+    for (const l of largos.slice().sort((a, b) => b - a)){
+      const i = bs.findIndex(x => x + l <= barra + 0.01);
+      if (i >= 0) bs[i] += l + corte; else bs.push(l + corte);
+    }
+    return bs.length;
+  }
+
+  function calcular(raw, opts = {}){
+    if (!raw || raw.formato !== 'palmira-taller' || !Array.isArray(raw.muebles)) throw new Error('No es un proyecto de Palmira.');
+    const est = raw.configurador && raw.configurador.estado, aj = (est && est.aj) || {};
+    const K = opts.kerf != null ? +opts.kerf : (aj.tablero && aj.tablero.sierra != null ? +aj.tablero.sierra : 4);
+    const T = opts.refilado != null ? +opts.refilado : (aj.tablero && aj.tablero.refilado != null ? +aj.tablero.refilado : 10);
+    const mats = {}; (raw.materiales || []).forEach(m => { mats[m.nombre] = m; });
+
+    /* tableros y tapacantos */
+    const grupos = new Map(), cantos = new Map(); let nPiezas = 0;
+    for (const m of raw.muebles) for (const t of m.tablas || []){
+      const k = t.material + '|' + t.espesor;
+      if (!grupos.has(k)) grupos.set(k, { mat: t.material, E: +t.espesor, piezas: [], m2: 0 });
+      const g = grupos.get(k), veta = !!(mats[t.material] && mats[t.material].veta);
+      g.piezas.push({ L: +t.largo, A: +t.ancho, veta }); g.m2 += t.largo * t.ancho / 1e6; nPiezas++;
+      const c = t.cantos || {};
+      for (const [lado, med] of [['largo1', t.largo], ['largo2', t.largo], ['ancho1', t.ancho], ['ancho2', t.ancho]])
+        if (c[lado]) cantos.set(c[lado], (cantos.get(c[lado]) || 0) + (+med + 50) / 1000);
+    }
+    const tableros = [...grupos.values()].map(g => {
+      const [Lb, Ab] = tableroDe(raw, g.mat), p = planchas(g.piezas, Lb, Ab, K, T);
+      return { mat: g.mat, E: g.E, planchas: p.n, piezas: g.piezas.length, m2: r1(g.m2 * 100) / 100, uso: Math.round(p.uso * 100), noCaben: p.noCaben, tablero: [Lb, Ab] };
+    }).sort((a, b) => b.planchas - a.planchas || b.E - a.E);
+
+    /* herrajes, como la lista de compra del diseñador */
+    const cuenta = new Map(), perfiles = new Map();
+    const golaCol = aj.golaCol === 'aluminio' ? 'natural' : aj.golaCol ? 'negro' : '';
+    for (const m of raw.muebles) for (const h of m.herrajes || []){
+      const q = +h.cantidad || 0; if (!q) continue;
+      if (h.barra_mm){
+        const tipo = /^Manilla gola/i.test(h.nombre) ? 'Manilla gola para aéreo' : /alto/i.test(h.nombre) ? 'Perfil gola módulo alto' : /aluminio C/i.test(h.nombre) ? 'Perfil gola de aluminio C' : 'Perfil gola de aluminio L';
+        const k = tipo + '|' + h.barra_mm;
+        if (!perfiles.has(k)) perfiles.set(k, { tipo, barra: +h.barra_mm, largos: [] });
+        for (let i = 0; i < q; i++) perfiles.get(k).largos.push(+h.largo_mm || 0);
+        continue;
+      }
+      const mp = String(h.nombre).match(/^Pata regulable( con clic)? ([\d.,]+ cm)$/);
+      const nom = mp ? `Pata regulable ${mp[2]}` : h.nombre;
+      cuenta.set(nom, (cuenta.get(nom) || 0) + q);
+    }
+    const herrajes = [];
+    for (const [nom, n] of cuenta){
+      if (/^Pata regulable/.test(nom)) herrajes.push({ clave: nom, nombre: nom, cant: Math.ceil(n / 4), unidad: 'juego de 4', detalle: `${n} patas` });
+      else if (/^Corredera/i.test(nom)) herrajes.push({ clave: nom, nombre: nom, cant: Math.ceil(n / 2), unidad: 'par', detalle: `${n} correderas` });
+      else herrajes.push({ clave: nom, nombre: nom, cant: n, unidad: 'unidad', detalle: '' });
+    }
+    for (const p of perfiles.values()){
+      const nom = golaCol ? `${p.tipo} ${golaCol}` : p.tipo, total = p.largos.reduce((s, v) => s + v, 0);
+      herrajes.push({ clave: nom, nombre: nom, cant: barras(p.largos, p.barra, 5), unidad: `barra de ${r1(p.barra / 10)} cm`, detalle: `${String(r1(total / 1000)).replace('.', ',')} m en ${p.largos.length} tramo${p.largos.length > 1 ? 's' : ''}` });
+    }
+    const rk = k => /^Pata/.test(k) ? 0 : /^Bisagra/.test(k) ? (/macro|165/i.test(k) ? 2 : 1) : /^Corredera/.test(k) ? 3 : /^Tirador/.test(k) ? 4 : /gola/i.test(k) ? 6 : 5;
+    herrajes.sort((a, b) => rk(a.nombre) - rk(b.nombre) || a.nombre.localeCompare(b.nombre, 'es'));
+
+    /* zócalo, cubiertas, LED */
+    let zocalo = null;
+    if (raw.zocalo && Array.isArray(raw.zocalo.tramos) && raw.zocalo.tramos.length){
+      const ls = raw.zocalo.tramos.map(t => +t.largo || 0), tira = +raw.zocalo.tira_mm || 2000;
+      zocalo = { nombre: raw.zocalo.material || 'Zócalo', cant: barras(ls, tira, 5), unidad: `tira de ${r1(tira / 10)} cm`, m: Math.round(ls.reduce((s, v) => s + v, 0) / 10) / 100 };
+    }
+    const cubs = new Map();
+    for (const c of raw.cubiertas || []){
+      const k = c.mat || 'Cubierta';
+      if (!cubs.has(k)) cubs.set(k, { mat: k, m2: 0, regrueso: 0, piezas: 0 });
+      const o = cubs.get(k); o.piezas++;
+      if (c.tipo === 'regrueso') o.regrueso += (+c.largo || 0) / 1000; else o.m2 += (+c.largo || 0) * (+c.ancho || 0) / 1e6;
+    }
+    const cubiertas = [...cubs.values()].map(o => ({ ...o, m2: Math.round(o.m2 * 100) / 100, regrueso: r1(o.regrueso) }));
+    let led = null;
+    if (raw.led && +raw.led.metros > 0){
+      const l = raw.led;
+      led = { tono: l.tono_k, metros: +l.metros, rollos10: (l.rollos && +l.rollos['10m']) || 0, rollos5: (l.rollos && +l.rollos['5m']) || 0, perfiles: +l.perfiles_2m || 0, fuentes: +l.fuentes_100w || 0, sensores: +l.sensores || 0 };
+    }
+
+    /* módulos (para la descripción) */
+    const modulos = est && Array.isArray(est.muebles) ? est.muebles.map(m => ({ cod: m.cod || '', tipo: m.tipo || '' }))
+      : [...new Set(raw.muebles.map(m => m.nombre))].map(n => ({ cod: n, tipo: '' }));
+
+    return { nombre: (raw.proyecto && raw.proyecto.nombre) || 'Proyecto', exportado: (raw.proyecto && raw.proyecto.exportado) || '',
+      origen: est ? 'disenador' : 'sketchup', modulos, piezas: nPiezas, tableros,
+      cantos: [...cantos].map(([nombre, m]) => ({ nombre, m: r1(m) })).sort((a, b) => b.m - a.m),
+      herrajes, zocalo, cubiertas, led, espacio: est && est.esp ? { W: est.esp.W, L: est.esp.L, alto: est.esp.alto } : null,
+      aj: est ? { tirador: aj.tirador, tirAereo: aj.tirAereo, matFrente: aj.matFrente, matCasco: aj.matCasco, golaCol: aj.golaCol, led: aj.led } : null };
+  }
+
+  /* marca de un material: la última palabra en mayúsculas ("Blanco VESTO" → VESTO) */
+  function marcaDe(mat){
+    const ps = sinAcentos(mat).trim().split(/\s+/);
+    const w = ps.reverse().find(x => /^[A-Z][A-Z0-9-]{2,}$/.test(x));
+    return w || '';
+  }
+
+  const api = { calcular, marcaDe, barras, planchas };
+  if (typeof module === 'object' && module.exports) module.exports = api; else raiz.PalmiraCantidades = api;
+})(typeof window !== 'undefined' ? window : this);

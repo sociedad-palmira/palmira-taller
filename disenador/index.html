@@ -189,7 +189,7 @@ h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0;font-weight:700;te
           <div class="foto-c">
             <p class="h" id="sk-sub"></p>
             <div class="sk-3d" id="sk-3d"><p class="h sk-ayuda">Arrastra para girar · rueda o pellizco para acercar</p></div>
-            <div class="foto-op"><button type="button" class="pri" id="sk-cortar" hidden>Cortar en el optimizador</button><button type="button" id="sk-dl" hidden>Descargar archivo</button><span class="h" id="sk-est" role="status"></span></div>
+            <div class="foto-op"><button type="button" class="pri" id="sk-cortar" hidden>Cortar en el optimizador</button><button type="button" class="pri" id="sk-cotizar" hidden>Cotizar</button><button type="button" id="sk-dl" hidden>Descargar archivo</button><span class="h" id="sk-est" role="status"></span></div>
             <div id="sk-mat"></div>
           </div>
         </dialog>
@@ -507,7 +507,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
     <div>
       <h2>Exportar y guardar</h2>
       <p class="sub" style="margin:-6px 0 14px">Un solo archivo sirve para las dos cosas: el optimizador de cortes lee los muebles (formato palmira-taller v1) y el configurador vuelve a abrir el proyecto completo.</p>
-      <div class="row"><button type="button" class="pri" id="b-optim">Cortar en el optimizador</button><button type="button" id="b-dl" hidden>Descargar proyecto</button><button type="button" id="b-copy">Copiar JSON</button><span class="status" id="s-exp" role="status"></span></div>
+      <div class="row"><button type="button" class="pri" id="b-optim">Cortar en el optimizador</button><button type="button" class="pri" id="b-cotizar">Cotizar</button><button type="button" id="b-dl" hidden>Descargar proyecto</button><button type="button" id="b-copy">Copiar JSON</button><span class="status" id="s-exp" role="status"></span></div>
       <details><summary>Ver JSON</summary><pre id="json"></pre></details>
     </div>
     <div>
@@ -2731,6 +2731,9 @@ async function sacarFoto(ancho,conAdornos){if(!V||!R)return null;const T=V.T,r=V
     r.setPixelRatio(pr0);r.setSize(w0,h0,false);cam.aspect=w0/h0;cam.updateProjectionMatrix();draw()}
   return blob?{blob,W,H}:null}
 const FOTO={url:"",blob:null};
+/* foto del proyecto para las otras herramientas de Palmira (el cotizador la pone en la cotización del cliente) */
+window.palmiraFoto=async(ancho=1400)=>{try{const f=await sacarFoto(ancho,true);if(!f||!f.blob)return null;
+  return await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=()=>ok(null);rd.readAsDataURL(f.blob)})}catch(e){console.error(e);return null}};
 async function hacerFoto(){const est=$("#foto-est"),dlB=$("#foto-dl");dlB.disabled=true;est.textContent="Preparando la foto…";$("#foto-img").style.opacity="0.35";
   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
   try{const f=await sacarFoto(+$("#foto-tam").value||2400,$("#foto-deco").checked);if(!f){est.textContent="No se pudo sacar la foto.";return}
@@ -3157,10 +3160,11 @@ async function abrirSKde(id){$("#p-msg").textContent="Abriendo…";
 var SK=null,SK3=null;
 function abrirSK(j,id){const d=$("#sk-dlg");SK={j,id};$("#sk-tit").textContent=j.proyecto&&j.proyecto.nombre||"Proyecto de SketchUp";
   $("#sk-sub").textContent=["Proyecto de SketchUp",j.proyecto&&j.proyecto.exportado?"exportado el "+j.proyecto.exportado:"",`${j.muebles.length} muebles y ${skTablas(j)} tablas`,id?"guardado en Mis proyectos":"sin guardar","no se edita en el diseñador"].filter(Boolean).join(" · ");
-  $("#sk-cortar").hidden=typeof window.PALMIRA_CORTAR!=="function";$("#sk-dl").hidden=!dl;$("#sk-est").textContent="";$("#sk-mat").innerHTML=skMateriales(j);
+  $("#sk-cortar").hidden=typeof window.PALMIRA_CORTAR!=="function";$("#sk-cotizar").hidden=typeof window.PALMIRA_COTIZAR!=="function";$("#sk-dl").hidden=!dl;$("#sk-est").textContent="";$("#sk-mat").innerHTML=skMateriales(j);
   if(!d.open)d.showModal();requestAnimationFrame(()=>{try{skVer(j)}catch(e){fallo3D(e,"sketchup")}})}
 $("#sk-dlg").addEventListener("close",()=>{skCerrar3D();SK=null});
 $("#sk-cortar").addEventListener("click",()=>{if(SK&&typeof window.PALMIRA_CORTAR==="function")window.PALMIRA_CORTAR(JSON.stringify(SK.j))});
+$("#sk-cotizar").addEventListener("click",()=>{if(SK&&typeof window.PALMIRA_COTIZAR==="function")window.PALMIRA_COTIZAR(JSON.stringify(SK.j),null)});
 $("#sk-dl").addEventListener("click",async()=>{if(!SK||!dl)return;const nom=String(SK.j.proyecto.nombre||"Proyecto").replace(/[^\p{L}\p{N} ._-]+/gu," ").replace(/\s+/g," ").trim()||"Proyecto";
   try{await dl.save({filename:nom+".palmira.json",data:JSON.stringify(SK.j)});$("#sk-est").textContent="Archivo listo."}
   catch(e){$("#sk-est").textContent=e&&e.code==="declined"?"Descarga cancelada.":"No se pudo descargar."}});

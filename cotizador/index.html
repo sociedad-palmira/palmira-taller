@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador · Palmira</title>
+<meta name="theme-color" content="#e9ece6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111311" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Cotizador del taller: mismas tintas del menú y del optimizador */
+:root{
+  --bg:#e9ece6; --surface:#f7f8f5; --raised:#ffffff; --ink:#171a17; --muted:#596059; --line:#c8cdc3; --line2:#dde1d8;
+  --cut:#ffd13e; --accent:#3f7410; --accent-soft:#dfeccd; --warn:#a5281d; --warn-soft:#f8e1dc;
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#111311; --surface:#1a1d19; --raised:#222621; --ink:#eceee8; --muted:#a3aa9f; --line:#353a33; --line2:#2a2e28;
+    --accent:#8fd14f; --accent-soft:#25331a; --warn:#ff8a7a; --warn-soft:#3a1f1b; color-scheme:dark}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;line-height:1.08;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{width:min(1120px,100%);margin:0 auto;padding:0 max(16px,3vw)}
+
+/* barra de arriba */
+.top{background:#171a17;color:#f4f3ee}
+.top .wrap{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;min-height:58px;padding-top:6px;padding-bottom:6px}
+.marca{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;min-height:44px}
+.marca b{font-family:var(--font-display);font-size:22px;letter-spacing:.02em}
+.top .tit{color:#c9ccc4}
+.nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nav a,.nav button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #4a4a46;background:transparent;color:#f4f3ee;font-weight:500;font-size:15px;text-decoration:none;cursor:pointer}
+.nav a:hover,.nav button:hover{background:#2a2a28}
+.pn-punto{width:8px;height:8px;border-radius:50%;background:#8fd14f;flex:none}
+
+/* pestañas */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 20px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 14px;min-height:46px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--cut)}
+
+/* piezas comunes */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer;text-decoration:none;color:inherit}
+.btn:hover{background:var(--raised)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri:hover{opacity:.9}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:18px}
+.btn.peligro{color:var(--warn);border-color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:24px;margin-bottom:12px}
+.card h3{font-size:19px;margin:14px 0 8px}
+.mut{color:var(--muted)}
+.peq{font-size:14px}
+label.c{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label.c span.h{font-weight:400;color:var(--muted)}
+input.in,select.in,textarea.in{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);padding:8px 12px;width:100%}
+textarea.in{min-height:84px;resize:vertical;line-height:1.4}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:760px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.aviso{background:var(--warn-soft);color:var(--ink);border-left:4px solid var(--warn);padding:10px 14px;border-radius:8px;margin-bottom:14px}
+.ok{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;background:var(--line2);color:var(--ink);white-space:nowrap}
+.chip.enviada{background:#fff1c2;color:#5b4700}.chip.aceptada{background:var(--accent-soft);color:var(--accent)}.chip.rechazada{background:var(--warn-soft);color:var(--warn)}
+@media (prefers-color-scheme:dark){.chip.enviada{background:#3b3214;color:#ffd96a}}
+
+/* tablas */
+.tw{overflow-x:auto;margin:0 -4px}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+table.t th{font-size:13px;color:var(--muted);font-weight:600}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.t tr.excl td{opacity:.45}
+table.t tr.falta td.pr input{border-color:var(--warn);background:var(--warn-soft)}
+table.t input.in{min-height:38px;padding:4px 8px}
+table.t .pr{width:140px}
+table.t .ct{width:90px}
+table.t small{display:block;color:var(--muted);font-size:13px}
+.grupo td{font-family:var(--font-display);font-weight:600;font-size:17px;padding-top:16px!important;border-bottom-color:var(--line)!important}
+
+/* lista de cotizaciones */
+.lista{display:grid;gap:10px}
+.cot{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.cot:hover{background:var(--raised)}
+.cot .nro{font-family:var(--font-display);font-weight:700;font-size:20px}
+.cot .tot{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.cot .sub{grid-column:2/4;color:var(--muted);font-size:14px}
+
+/* resumen */
+.res{display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-variant-numeric:tabular-nums}
+.res .n{text-align:right}
+.res .sep{grid-column:1/3;border-top:1px solid var(--line);margin:4px 0}
+.res .big{font-family:var(--font-display);font-size:28px;font-weight:700}
+.nivel{display:flex;gap:8px;flex-wrap:wrap}
+.nivel button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.foto{max-width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.pie{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;margin-top:10px;z-index:5}
+.pie .wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pie .tot{margin-left:auto;font-family:var(--font-display);font-size:24px;font-weight:700}
+
+/* documento para el cliente */
+.velo{position:fixed;inset:0;z-index:50;background:rgba(18,20,17,.6);overflow:auto;padding:16px}
+.velo .barra{position:sticky;top:0;display:flex;gap:10px;justify-content:flex-end;max-width:820px;margin:0 auto 10px;z-index:2}
+.doc{background:#fff;color:#1b1d1a;max-width:820px;margin:0 auto;padding:44px 48px;border-radius:6px;font-size:15px;line-height:1.5;color-scheme:light}
+.doc .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:3px solid #ffd13e;padding-bottom:16px;margin-bottom:22px}
+.doc .cab img{width:170px;height:auto}
+.doc .cab .dat{text-align:right;font-size:14px;color:#4a4f49}
+.doc .cab .dat b{display:block;font-family:var(--font-display);font-size:26px;color:#1b1d1a;letter-spacing:.02em}
+.doc h2{font-family:var(--font-display);font-size:22px;margin:22px 0 8px;color:#1b1d1a}
+.doc .cli{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px}
+.doc .cli span{color:#596059}
+.doc img.f{width:100%;border-radius:6px;margin:6px 0 4px}
+.doc .total{display:flex;justify-content:space-between;align-items:baseline;gap:16px;background:#f4f5f1;border-left:6px solid #ffd13e;padding:16px 20px;margin:24px 0 8px;border-radius:4px}
+.doc .total span{font-size:16px;color:#3c403b}
+.doc .total b{font-family:var(--font-display);font-size:34px}
+.doc p{margin:0 0 8px;white-space:pre-line}
+.doc .pf{margin-top:30px;padding-top:12px;border-top:1px solid #d9ddd4;font-size:13px;color:#596059;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:600px){.doc{padding:24px 18px}.doc .cab{flex-direction:column}.doc .cab .dat{text-align:left}}
+@media (max-width:600px){.pie .btn{min-height:40px;padding:0 12px;font-size:14px}.pie #e-est{display:none}.pie .tot{font-size:21px}}
+@media print{
+  html,body{background:#fff!important}
+  body>*:not(#velo){display:none!important}
+  .doc img.f{width:auto;max-width:100%;max-height:105mm;display:block;margin:6px auto 4px}
+  #velo{position:static;background:none;padding:0;overflow:visible}
+  #velo .barra{display:none}
+  .doc{max-width:none;padding:0;border-radius:0}
+  .doc .total,.doc .cab{break-inside:avoid}
+  @page{size:A4;margin:16mm 15mm}
+}
+</style>
+<script src="../comun/nube.js"></script>
+<script src="../comun/cantidades.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="marca" href="../" title="Volver al menú de Palmira"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 2h6v6H2zM10 2h6v6h-6zM2 10h6v6H2zM10 10h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><b>Palmira</b></a>
+  <span class="tit">Cotizador</span>
+  <nav class="nav" aria-label="Palmira"><a href="../disenador/">Diseñador</a><a href="../optimizador/">Optimizador</a><button type="button" data-cuenta>Entrar</button></nav>
+</div></header>
+
+<main class="wrap" id="app">
+  <div id="sin-cuenta" class="card" hidden style="margin-top:24px">
+    <h2>Entra con la cuenta del taller</h2>
+    <p class="mut">El cotizador guarda los precios, los costos y las cotizaciones en la base de datos de Palmira. Por ahora es solo para los socios.</p>
+    <button class="btn pri" type="button" data-cuenta-abrir>Entrar</button>
+    <p class="mut peq" id="sin-cuenta-msg"></p>
+  </div>
+
+  <div id="con-cuenta" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-vista="lista" aria-selected="true">Cotizaciones</button>
+      <button role="tab" data-vista="precios" aria-selected="false">Lista de precios</button>
+      <button role="tab" data-vista="ajustes" aria-selected="false">Costos del taller</button>
+    </div>
+
+    <!-- lista de cotizaciones -->
+    <section id="v-lista">
+      <div id="faltan-ajustes"></div>
+      <div class="fila" style="margin-bottom:14px">
+        <a class="btn pri" href="../disenador/" title="En el diseñador, abre el proyecto y toca «Cotizar» en Exportar y guardar">Cotizar un proyecto del diseñador</a>
+        <button class="btn" type="button" id="b-blanco">Cotización en blanco</button>
+        <input class="in" id="buscar" type="search" placeholder="Buscar por cliente o proyecto" style="max-width:280px;margin-left:auto">
+        <select class="in" id="f-estado" style="max-width:170px"><option value="">Todas</option><option value="borrador">Borrador</option><option value="enviada">Enviada</option><option value="aceptada">Aceptada</option><option value="rechazada">Rechazada</option></select>
+      </div>
+      <div class="lista" id="lista"></div>
+    </section>
+
+    <!-- una cotización -->
+    <section id="v-editar" hidden>
+      <div class="fila" style="margin-bottom:12px">
+        <button class="btn sm" type="button" id="b-volver">← Cotizaciones</button>
+        <h1 id="e-tit" style="font-size:30px"></h1>
+        <span class="chip" id="e-chip"></span>
+      </div>
+      <div id="e-avisos"></div>
+
+      <div class="card">
+        <h2>Cliente y proyecto</h2>
+        <div class="grid g2">
+          <label class="c">Cliente<input class="in" data-c="cliente.nombre" autocomplete="off"></label>
+          <label class="c">Teléfono<input class="in" data-c="cliente.telefono" inputmode="tel"></label>
+          <label class="c">Correo<input class="in" data-c="cliente.correo" inputmode="email"></label>
+          <label class="c">Dirección o comuna<input class="in" data-c="cliente.direccion"></label>
+          <label class="c">Proyecto<input class="in" data-c="proyecto.nombre"></label>
+          <label class="c">Estado<select class="in" data-c="estado"><option value="borrador">Borrador</option><option value="enviada">Enviada al cliente</option><option value="aceptada">Aceptada</option><option value="rechazada">Rechazada</option></select></label>
+        </div>
+        <label class="c" style="margin-top:12px">Descripción para el cliente<textarea class="in" data-c="proyecto.descripcion" rows="4"></textarea></label>
+        <div style="margin-top:12px" id="e-foto-box">
+          <div class="fila"><b>Foto del proyecto</b><span class="mut peq">Sale en la cotización del cliente.</span>
+            <label class="btn sm" style="margin-left:auto">Cambiar foto<input type="file" accept="image/*" id="e-foto-f" hidden></label><button class="btn sm" type="button" id="e-foto-q">Quitar</button></div>
+          <img class="foto" id="e-foto" alt="" style="margin-top:8px;max-height:360px">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="fila" style="justify-content:space-between"><h2 style="margin:0">Materiales</h2>
+          <div class="fila"><button class="btn sm" type="button" id="b-precios" title="Vuelve a tomar los precios de la lista de precios">Usar precios de la lista</button><button class="btn sm" type="button" id="b-linea">+ Agregar línea</button></div></div>
+        <p class="mut peq" id="e-orig" style="margin:6px 0 10px"></p>
+        <div class="tw"><table class="t" id="t-lineas"><thead><tr><th>Ítem</th><th class="n ct">Cantidad</th><th class="n pr">Precio unitario</th><th class="n">Subtotal</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="mut peq" style="margin:10px 0 0">Al escribir un precio queda guardado también en la lista de precios, para las próximas cotizaciones. Con el cuadrito de la izquierda una línea queda fuera de la cotización (por ejemplo, si el cliente compra la cubierta).</p>
+      </div>
+
+      <div class="card">
+        <h2>Mano de obra y gastos</h2>
+        <div class="grid g4">
+          <label class="c">Días de trabajo<span class="h">Para los gastos fijos</span><input class="in num" data-n="dias" inputmode="decimal"></label>
+          <label class="c">Días del maestro<span class="h">&nbsp;</span><input class="in num" data-n="mo.diasMaestro" inputmode="decimal"></label>
+          <label class="c">Días del ayudante<span class="h">&nbsp;</span><input class="in num" data-n="mo.diasAyudante" inputmode="decimal"></label>
+          <label class="c">Gastos variables<span class="h">% sobre materiales</span><input class="in num" data-n="variablesPct" inputmode="decimal"></label>
+          <label class="c">Maestro por día<input class="in num" data-n="mo.valorMaestro" inputmode="numeric"></label>
+          <label class="c">Ayudante por día<input class="in num" data-n="mo.valorAyudante" inputmode="numeric"></label>
+          <label class="c">Gasto fijo por día<span class="h" id="e-fijodia-h"></span><input class="in num" data-n="fijosDia" inputmode="numeric"></label>
+          <label class="c">Plazo de entrega<span class="h">Días hábiles</span><input class="in num" data-n="cond.plazo" inputmode="numeric"></label>
+        </div>
+        <h3>Utilidad según el proyecto</h3>
+        <div class="fila"><div class="nivel" id="e-niveles"></div><label class="c" style="flex-direction:row;align-items:center;gap:8px">Otro %<input class="in num" data-n="utilidadPct" inputmode="decimal" style="width:90px"></label></div>
+      </div>
+
+      <div class="card">
+        <h2>Resumen (solo para el taller)</h2>
+        <div class="res" id="e-res"></div>
+      </div>
+
+      <div class="card">
+        <h2>Condiciones para el cliente</h2>
+        <div class="grid g2">
+          <label class="c">Forma de pago<textarea class="in" data-c="cond.pago" rows="2"></textarea></label>
+          <label class="c">Validez de la cotización<span class="h">Días corridos</span><input class="in num" data-n="cond.validez" inputmode="numeric"></label>
+          <label class="c">Incluye<textarea class="in" data-c="cond.incluye" rows="3"></textarea></label>
+          <label class="c">No incluye<textarea class="in" data-c="cond.noIncluye" rows="3"></textarea></label>
+        </div>
+        <label class="c" style="margin-top:12px">Notas<textarea class="in" data-c="cond.notas" rows="2"></textarea></label>
+      </div>
+
+      <div class="fila" style="margin-bottom:90px">
+        <button class="btn" type="button" id="b-duplicar">Nueva versión</button>
+        <button class="btn peligro" type="button" id="b-borrar">Borrar cotización</button>
+      </div>
+      <div class="pie"><div class="wrap">
+        <button class="btn pri" type="button" id="b-guardar">Guardar</button>
+        <button class="btn" type="button" id="b-doc">Ver cotización del cliente</button>
+        <span class="mut peq" id="e-est" role="status"></span>
+        <span class="tot" id="e-tot"></span>
+      </div></div>
+    </section>
+
+    <!-- lista de precios -->
+    <section id="v-precios" hidden>
+      <div class="card">
+        <h2>Agregar un precio</h2>
+        <div class="grid g4">
+          <label class="c">Tipo<select class="in" id="np-cat"></select></label>
+          <label class="c" style="grid-column:span 2">Nombre<span class="h" id="np-h">Tal como aparece en las cotizaciones</span><input class="in" id="np-nom"></label>
+          <label class="c" id="np-e-l">Espesor (mm)<input class="in num" id="np-e" inputmode="decimal"></label>
+          <label class="c">Unidad<input class="in" id="np-u" placeholder="unidad"></label>
+          <label class="c">Precio<input class="in num" id="np-p" inputmode="numeric"></label>
+          <label class="c" id="np-marca-l" style="justify-content:flex-end"><span style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="np-marca"> Para toda la marca (todos los colores)</span></label>
+          <div style="display:flex;align-items:flex-end"><button class="btn pri" type="button" id="np-ok">Agregar</button></div>
+        </div>
+        <p class="mut peq" id="np-msg" style="margin:8px 0 0"></p>
+      </div>
+      <div class="fila" style="margin-bottom:12px"><input class="in" id="p-buscar" type="search" placeholder="Buscar en la lista de precios" style="max-width:340px"><span class="mut peq" id="p-iva"></span></div>
+      <div class="tw card" style="padding:8px 14px"><table class="t" id="t-precios"><thead><tr><th>Ítem</th><th>Unidad</th><th class="n pr">Precio</th><th>Actualizado</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- costos del taller -->
+    <section id="v-ajustes" hidden>
+      <div class="card">
+        <h2>Gastos fijos del mes</h2>
+        <p class="mut peq" style="margin-top:-4px">Arriendo, contadora, luz, internet, etc. Se reparten por día de trabajo: total del mes ÷ días hábiles × días del proyecto.</p>
+        <div id="a-fijos" class="grid" style="gap:8px"></div>
+        <div class="fila" style="margin-top:10px"><button class="btn sm" type="button" id="a-fijo-mas">+ Agregar gasto fijo</button>
+          <label class="c" style="flex-direction:row;align-items:center;gap:8px;margin-left:auto">Días hábiles del mes<input class="in num" data-a="diasMes" inputmode="numeric" style="width:90px"></label></div>
+        <p style="margin:10px 0 0"><b id="a-fijo-tot"></b></p>
+      </div>
+      <div class="card">
+        <h2>Mano de obra, gastos variables y utilidad</h2>
+        <div class="grid g3">
+          <label class="c">Maestro por día<input class="in num" data-a="maestro" inputmode="numeric"></label>
+          <label class="c">Ayudante por día<input class="in num" data-a="ayudante" inputmode="numeric"></label>
+          <label class="c">Gastos variables<span class="h">% sobre materiales: tornillos, cola, lijas…</span><input class="in num" data-a="variablesPct" inputmode="decimal"></label>
+        </div>
+        <h3>Niveles de utilidad</h3>
+        <div id="a-niveles" class="grid" style="gap:8px"></div>
+        <button class="btn sm" type="button" id="a-nivel-mas" style="margin-top:8px">+ Agregar nivel</button>
+      </div>
+      <div class="card">
+        <h2>IVA y redondeo</h2>
+        <div class="grid g3">
+          <label class="c">Precios de la lista<select class="in" data-a="preciosConIva"><option value="si">Con IVA (como en la boleta o factura)</option><option value="no">Sin IVA</option></select></label>
+          <label class="c">IVA en el total<select class="in" data-a="iva"><option value="sumar">Se suma al total (19 %)</option><option value="no">No se suma</option></select></label>
+          <label class="c">Redondear el total<select class="in" data-a="redondeo"><option value="1">No redondear</option><option value="1000">Al millar ($ 1.000)</option><option value="10000">A la decena de mil ($ 10.000)</option></select></label>
+        </div>
+        <p class="mut peq" style="margin:10px 0 0">Con «se suma al total», los materiales se cuentan sin IVA (el IVA de la compra se recupera) y al final se agrega el 19 %. El cliente solo ve el total, sin el IVA desglosado.</p>
+      </div>
+      <div class="card">
+        <h2>Textos de la cotización</h2>
+        <div class="grid g2">
+          <label class="c">Forma de pago<textarea class="in" data-a="pago" rows="2"></textarea></label>
+          <label class="c">Validez<span class="h">Días corridos</span><input class="in num" data-a="validez" inputmode="numeric"></label>
+          <label class="c">Incluye<textarea class="in" data-a="incluye" rows="3"></textarea></label>
+          <label class="c">No incluye<textarea class="in" data-a="noIncluye" rows="3"></textarea></label>
+        </div>
+        <h3>Datos de Palmira para el pie de página</h3>
+        <div class="grid g2">
+          <label class="c">Correo<input class="in" data-a="empresa.correo"></label>
+          <label class="c">Teléfonos<input class="in" data-a="empresa.telefonos"></label>
+          <label class="c">Instagram<input class="in" data-a="empresa.instagram"></label>
+          <label class="c">Ciudad<input class="in" data-a="empresa.ciudad"></label>
+        </div>
+      </div>
+      <div class="fila" style="margin-bottom:40px"><button class="btn pri" type="button" id="a-guardar">Guardar costos del taller</button><span class="mut peq" id="a-est" role="status"></span></div>
+    </section>
+  </div>
+</main>
+
+<div class="velo" id="velo" hidden>
+  <div class="barra"><button class="btn pri" type="button" id="d-imp">Imprimir o guardar PDF</button><button class="btn" type="button" id="d-cerrar" style="background:#fff;color:#171a17">Cerrar</button></div>
+  <article class="doc" id="doc"></article>
+</div>
+
+<script>
+(function(){
+'use strict';
+const N = window.PalmiraNube, Q = window.PalmiraCantidades;
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const peso = v => '$ ' + Math.round(+v || 0).toLocaleString('es-CL');
+const fmt = (v, d = 1) => (+v || 0).toLocaleString('es-CL', { maximumFractionDigits: d });
+/* números escritos a la chilena: 1.234.567 o 2,5 (también acepta 2.5) */
+const num = v => { let s = String(v == null ? '' : v).trim().replace(/[$\s%]/g, ''); if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s); return isFinite(n) ? n : 0; };
+const fecha = t => t ? new Date(t).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const get = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
+const set = (o, p, v) => { const ks = p.split('.'), l = ks.pop(); ks.reduce((a, k) => a[k] && typeof a[k] === 'object' ? a[k] : (a[k] = {}), o)[l] = v; };
+const copia = o => JSON.parse(JSON.stringify(o));
+const sinAcentos = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/* ---------- costos del taller (valores de partida: se completan en «Costos del taller») ---------- */
+const AJ0 = {
+  fijos: [{ n: 'Arriendo', v: 0 }, { n: 'Contadora', v: 0 }, { n: 'Luz y agua', v: 0 }, { n: 'Internet y teléfono', v: 0 }],
+  diasMes: 22, maestro: 0, ayudante: 0, variablesPct: 0,
+  niveles: [{ n: 'Simple o cliente recurrente', p: 30 }, { n: 'Normal', p: 38 }, { n: 'Complejo', p: 45 }],
+  preciosConIva: 'si', iva: 'sumar', ivaPct: 19, redondeo: 1000, validez: 15,
+  pago: '50 % al confirmar el pedido y 50 % al entregar.',
+  incluye: 'Diseño, fabricación, despacho e instalación de los muebles.',
+  noIncluye: 'Electrodomésticos, grifería e instalaciones de gas, agua o electricidad.',
+  empresa: { correo: 'sociedadpalmiraspa@gmail.com', telefonos: 'Gregory +56 9 3758 3836 · Daniel +56 9 7571 5885', instagram: '@palmira_spa · @gregorypalmiraspa', ciudad: 'Talcahuano' }
+};
+let AJ = copia(AJ0), PRECIOS = new Map(), LISTA = [], COT = null, SUCIO = false, DB = null, MANIF = null, VISTA = 'lista';
+const fijosMes = a => (a.fijos || []).reduce((s, f) => s + (+f.v || 0), 0);
+const fijoDia = a => (+a.diasMes > 0 ? fijosMes(a) / +a.diasMes : 0);
+
+/* ---------- claves de la lista de precios ---------- */
+const CATS = { tablero: 'Tableros', canto: 'Tapacantos', herraje: 'Herrajes', cubierta: 'Cubiertas', zocalo: 'Zócalos', led: 'Luz LED', otro: 'Otros' };
+const norm = s => sinAcentos(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const claveDe = (cat, nombre, E) => [cat, norm(nombre), E != null && E !== '' ? String(+E) : ''].join('|');
+const idDe = clave => { let h = 2166136261; for (const ch of clave){ h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return norm(clave).replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '') + '-' + (h >>> 0).toString(36); };
+function precioDe(l){
+  const p = PRECIOS.get(l.clave); if (p) return { precio: +p.precio, desde: p.nombre };
+  if (l.cat === 'tablero'){ const m = Q.marcaDe(l.mat || l.nombre); const pm = m && PRECIOS.get(claveDe('tablero-marca', m, l.E)); if (pm) return { precio: +pm.precio, desde: `${m} ${fmt(l.E)} mm (toda la marca)` }; }
+  if (l.cat === 'canto'){ const pg = PRECIOS.get(claveDe('canto', '*')); if (pg) return { precio: +pg.precio, desde: 'tapacanto (cualquiera)' }; }
+  return null;
+}
+
+/* ---------- líneas de materiales a partir del proyecto ---------- */
+function lineasDe(c){
+  const L = [], add = o => L.push({ id: 'l' + L.length, excluir: false, manual: false, precio: 0, ...o });
+  for (const t of c.tableros) add({ cat: 'tablero', clave: claveDe('tablero', t.mat, t.E), nombre: `${t.mat} ${fmt(t.E)} mm`, mat: t.mat, E: t.E, cant: t.planchas, unidad: 'plancha',
+    detalle: `${t.piezas} piezas, ${fmt(t.m2, 2)} m², ${t.uso} % de aprovechamiento (plancha de ${fmt(t.tablero[0], 0)} × ${fmt(t.tablero[1], 0)})${t.noCaben ? ` · ${t.noCaben} piezas no caben en la plancha` : ''}` });
+  for (const k of c.cantos) add({ cat: 'canto', clave: claveDe('canto', k.nombre), nombre: k.nombre, cant: Math.ceil(k.m), unidad: 'metro', detalle: `${fmt(k.m)} m con 5 cm extra por lado` });
+  for (const h of c.herrajes) add({ cat: 'herraje', clave: claveDe('herraje', h.clave), nombre: h.nombre, cant: h.cant, unidad: h.unidad, detalle: h.detalle });
+  if (c.zocalo) add({ cat: 'zocalo', clave: claveDe('zocalo', c.zocalo.nombre), nombre: c.zocalo.nombre, cant: c.zocalo.cant, unidad: c.zocalo.unidad, detalle: `${fmt(c.zocalo.m, 2)} m` });
+  for (const cu of c.cubiertas){
+    if (cu.m2 > 0) add({ cat: 'cubierta', clave: claveDe('cubierta', cu.mat), nombre: `Cubierta ${cu.mat}`, cant: cu.m2, unidad: 'm²', detalle: 'Cubierta y respaldos (marmolería)' });
+    if (cu.regrueso > 0) add({ cat: 'cubierta', clave: claveDe('cubierta', 'regrueso ' + cu.mat), nombre: `Regrueso ${cu.mat}`, cant: cu.regrueso, unidad: 'metro', detalle: '' });
+  }
+  if (c.led){
+    const l = c.led, tono = l.tono ? ` ${fmt(l.tono, 0)} K` : '';
+    if (l.rollos10) add({ cat: 'led', clave: claveDe('led', 'rollo 10 m'), nombre: `Tira LED${tono}, rollo de 10 m`, cant: l.rollos10, unidad: 'rollo', detalle: `${fmt(l.metros)} m de tira en total` });
+    if (l.rollos5) add({ cat: 'led', clave: claveDe('led', 'rollo 5 m'), nombre: `Tira LED${tono}, rollo de 5 m`, cant: l.rollos5, unidad: 'rollo', detalle: '' });
+    if (l.perfiles) add({ cat: 'led', clave: claveDe('led', 'perfil'), nombre: 'Perfil de aluminio para LED (2 m)', cant: l.perfiles, unidad: 'perfil', detalle: '' });
+    if (l.fuentes) add({ cat: 'led', clave: claveDe('led', 'fuente'), nombre: 'Fuente de poder 100 W', cant: l.fuentes, unidad: 'unidad', detalle: '' });
+    if (l.sensores) add({ cat: 'led', clave: claveDe('led', 'sensor'), nombre: 'Sensor de encendido', cant: l.sensores, unidad: 'unidad', detalle: '' });
+  }
+  for (const l of L){ const p = precioDe(l); if (p) l.precio = p.precio; }
+  return L;
+}
+/* descripción para el cliente, a partir del diseño */
+function descripcionDe(c){
+  const ms = c.modulos, aer = ms.filter(m => m.tipo === 'MA01').length, tor = ms.filter(m => m.tipo === 'MT01').length, baj = ms.length - aer - tor;
+  const partes = [];
+  if (c.origen === 'disenador'){
+    const e = c.espacio, cnt = [baj ? `${baj} mueble${baj > 1 ? 's' : ''} bajo${baj > 1 ? 's' : ''}` : '', aer ? `${aer} aéreo${aer > 1 ? 's' : ''}` : '', tor ? `${tor} torre${tor > 1 ? 's' : ''}` : ''].filter(Boolean);
+    partes.push(`Cocina a medida${e ? ` para un espacio de ${fmt(e.W / 1000, 2)} × ${fmt(e.L / 1000, 2)} m` : ''}, con ${cnt.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`);
+    const a = c.aj || {}, mf = a.matFrente, mc = a.matCasco;
+    if (mf || mc) partes.push(mf && mc && mf !== mc ? `Frentes en melamina ${mf} y estructura en ${mc}.` : `Melamina ${mf || mc}.`);
+    const tir = { gola: 'perfil gola de aluminio (sin tiradores a la vista)', asa: 'tiradores', chaflan: 'puertas con chaflán para abrir sin tirador' }[a.tirador];
+    if (tir) partes.push(`Apertura con ${tir}.`);
+  } else partes.push(`Muebles a medida: ${ms.length} mueble${ms.length > 1 ? 's' : ''}.`);
+  for (const cu of c.cubiertas) if (cu.m2 > 0) partes.push(`Cubierta ${cu.mat}.`);
+  if (c.led){ const z = c.aj && c.aj.led ? [c.aj.led.aereos ? 'bajo los muebles aéreos' : '', c.aj.led.zocalo ? 'en el zócalo' : '', c.aj.led.repisas ? 'en las repisas' : ''].filter(Boolean) : [];
+    partes.push(`Iluminación LED${z.length ? ' ' + z.join(', ').replace(/, ([^,]*)$/, ' y $1') : ''}.`); }
+  return partes.join(' ');
+}
+
+/* ---------- cálculo de la cotización ---------- */
+function calcular(c){
+  const ivaF = 1 + (+AJ.ivaPct || 19) / 100, sumarIva = c.iva === 'sumar', conIva = c.preciosConIva !== 'no';
+  const lin = c.lineas.filter(l => !l.excluir), matBruto = lin.reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
+  const mat = sumarIva && conIva ? matBruto / ivaF : matBruto;
+  const variables = mat * (+c.variablesPct || 0) / 100;
+  const mo = (+c.mo.diasMaestro || 0) * (+c.mo.valorMaestro || 0) + (+c.mo.diasAyudante || 0) * (+c.mo.valorAyudante || 0);
+  const fijos = (+c.dias || 0) * (+c.fijosDia || 0);
+  const costo = mat + variables + mo + fijos, utilidad = costo * (+c.utilidadPct || 0) / 100, neto = costo + utilidad;
+  const iva = sumarIva ? neto * (ivaF - 1) : 0, sinRed = neto + iva, red = +c.redondeo || 1, total = Math.ceil(sinRed / red - 1e-9) * red;
+  return { matBruto, mat, variables, mo, fijos, costo, utilidad, neto, iva, total, faltan: lin.filter(l => !(+l.precio > 0)).length };
+}
+
+/* ---------- nueva cotización ---------- */
+function nueva(desde){
+  const c = { numero: null, version: 1, estado: 'borrador', creada: Date.now(), actualizada: Date.now(),
+    cliente: { nombre: '', telefono: '', correo: '', direccion: '' }, proyecto: { nombre: '', descripcion: '', origen: 'manual', exportado: '', disenoId: '' },
+    foto: '', lineas: [], dias: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
+    variablesPct: +AJ.variablesPct || 0, fijosDia: Math.round(fijoDia(AJ)), utilidadPct: (AJ.niveles[0] || { p: 30 }).p,
+    iva: AJ.iva, preciosConIva: AJ.preciosConIva, redondeo: +AJ.redondeo || 1,
+    cond: { plazo: 0, validez: +AJ.validez || 15, pago: AJ.pago, incluye: AJ.incluye, noIncluye: AJ.noIncluye, notas: '' },
+    resumen: null, creadoPor: (N.usuario && N.usuario.email) || '' };
+  if (desde){
+    const q = Q.calcular(desde.raw);
+    c.proyecto = { nombre: q.nombre, descripcion: descripcionDe(q), origen: q.origen, exportado: q.exportado, disenoId: desde.disenoId || '', piezas: q.piezas, modulos: q.modulos.length };
+    c.lineas = lineasDe(q); c.foto = desde.foto || '';
+  }
+  return c;
+}
+
+/* ---------- base de datos ---------- */
+const COL = { cot: 'cotizaciones', precios: 'precios', conf: 'cotizador' };
+async function cargarAjustes(){
+  const d = await DB.collection(COL.conf).doc('ajustes').get();
+  AJ = d.exists ? Object.assign(copia(AJ0), d.data()) : copia(AJ0);
+  AJ.empresa = Object.assign({}, AJ0.empresa, AJ.empresa || {});
+}
+function escucharPrecios(){
+  return new Promise(listo => {
+    DB.collection(COL.precios).onSnapshot(q => {
+      PRECIOS = new Map(q.docs.map(d => [d.data().clave, { ...d.data(), id: d.id }]));
+      listo();
+      if (VISTA === 'precios') pintarPrecios();
+      if (COT && VISTA === 'editar'){
+        // líneas que seguían sin precio y ahora lo tienen en la lista (otro socio lo agregó)
+        let n = 0; for (const l of COT.lineas){ if (l.manual || +l.precio > 0) continue; const p = precioDe(l); if (p){ l.precio = p.precio; n++; } }
+        if (n) cambio(); pintarLineas();
+      }
+    }, e => { console.error(e); listo(); });
+    setTimeout(listo, 8000);
+  });
+}
+function escucharLista(){
+  DB.collection(COL.cot).orderBy('actualizada', 'desc').limit(300).onSnapshot(q => {
+    LISTA = q.docs.map(d => ({ ...d.data(), id: d.id })); if (VISTA === 'lista') pintarLista();
+  }, e => { console.error(e); $('#lista').innerHTML = `<p class="aviso">No se pudo cargar la lista: ${esc(N.errorNube(e))}</p>`; });
+}
+async function guardarPrecio(l){
+  if (!(+l.precio > 0) || !l.clave) return;
+  const id = idDe(l.clave);
+  await DB.collection(COL.precios).doc(id).set({ clave: l.clave, cat: l.cat, nombre: l.cat === 'tablero' ? l.nombre : l.nombre, unidad: l.unidad || 'unidad',
+    precio: Math.round(+l.precio), E: l.E != null ? +l.E : null, actualizado: Date.now(), por: (N.usuario && N.usuario.email) || '' });
+}
+async function siguienteNumero(){
+  const ref = DB.collection(COL.conf).doc('contador'), d = await ref.get(), n = ((d.exists && +d.data().n) || 0) + 1;
+  await ref.set({ n }); return n;
+}
+
+/* ---------- vistas ---------- */
+function verVista(v){
+  VISTA = v;
+  for (const s of ['lista', 'editar', 'precios', 'ajustes']) $('#v-' + s).hidden = s !== v;
+  $$('.tabs [data-vista]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vista === (v === 'editar' ? 'lista' : v))));
+  if (v === 'lista') pintarLista(); if (v === 'precios') pintarPrecios(); if (v === 'ajustes') pintarAjustes();
+  window.scrollTo(0, 0);
+}
+$$('.tabs [data-vista]').forEach(b => b.addEventListener('click', async () => {
+  if (VISTA === 'editar' && SUCIO && !confirm('Hay cambios sin guardar en esta cotización. ¿Salir igual?')) return;
+  SUCIO = false; verVista(b.dataset.vista);
+}));
+
+function faltanAjustes(){
+  const f = [];
+  if (!(+AJ.maestro > 0)) f.push('valor del día del maestro'); if (!(+AJ.ayudante > 0)) f.push('valor del día del ayudante');
+  if (!(fijosMes(AJ) > 0)) f.push('gastos fijos del mes'); if (!(+AJ.variablesPct > 0)) f.push('% de gastos variables');
+  return f;
+}
+function pintarLista(){
+  const f = faltanAjustes();
+  $('#faltan-ajustes').innerHTML = f.length ? `<div class="aviso">Para que las cotizaciones calculen bien, completa en <b>Costos del taller</b>: ${esc(f.join(', '))}.</div>` : '';
+  const q = norm($('#buscar').value), est = $('#f-estado').value;
+  const ls = LISTA.filter(c => (!est || c.estado === est) && (!q || norm([c.cliente && c.cliente.nombre, c.proyecto && c.proyecto.nombre, c.numero].join(' ')).includes(q)));
+  $('#lista').innerHTML = ls.length ? ls.map(c => `<button class="cot" type="button" data-id="${esc(c.id)}">
+      <span class="nro">${c.numero ? 'N° ' + String(c.numero).padStart(4, '0') : 'Sin número'}${c.version > 1 ? ` <span class="mut peq">v${c.version}</span>` : ''}</span>
+      <span><b>${esc((c.cliente && c.cliente.nombre) || 'Sin cliente')}</b> · ${esc((c.proyecto && c.proyecto.nombre) || '')}</span>
+      <span class="tot">${c.resumen ? peso(c.resumen.total) : ''}</span>
+      <span class="sub"><span class="chip ${esc(c.estado)}">${esc({ borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada' }[c.estado] || c.estado)}</span> · ${esc(fecha(c.actualizada))}${c.creadoPor ? ' · ' + esc(String(c.creadoPor).split('@')[0]) : ''}</span>
+    </button>`).join('')
+    : `<div class="card"><p class="mut" style="margin:0">${LISTA.length ? 'No hay cotizaciones con ese filtro.' : 'Todavía no hay cotizaciones. Abre un proyecto en el diseñador y toca <b>Cotizar</b>, o empieza una en blanco.'}</p></div>`;
+}
+$('#lista').addEventListener('click', async e => { const b = e.target.closest('.cot'); if (!b) return; await abrir(b.dataset.id); });
+$('#buscar').addEventListener('input', pintarLista); $('#f-estado').addEventListener('change', pintarLista);
+$('#b-blanco').addEventListener('click', () => { editar(nueva(null), null); });
+
+/* ---------- editar una cotización ---------- */
+async function abrir(id){
+  const d = await DB.collection(COL.cot).doc(id).get();
+  if (!d.exists){ alert('No encontré esa cotización: puede que la hayan borrado.'); return; }
+  editar({ ...d.data(), id }, null);
+}
+function editar(c, manif){
+  COT = c; MANIF = manif; SUCIO = !c.id;
+  verVista('editar'); pintarEditor();
+}
+function pintarEditor(){
+  const c = COT;
+  $('#e-tit').textContent = c.numero ? `Cotización N° ${String(c.numero).padStart(4, '0')}${c.version > 1 ? ' v' + c.version : ''}` : 'Cotización nueva';
+  $('#e-chip').textContent = { borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada' }[c.estado] || c.estado; $('#e-chip').className = 'chip ' + c.estado;
+  $$('[data-c]', $('#v-editar')).forEach(el => { el.value = get(c, el.dataset.c) || ''; });
+  $$('[data-n]', $('#v-editar')).forEach(el => { const v = get(c, el.dataset.n); el.value = v ? fmt(v, 2) : ''; });
+  $('#e-fijodia-h').textContent = `Del mes: ${peso(fijosMes(AJ))} ÷ ${fmt(AJ.diasMes, 0)} días`;
+  $('#e-foto').src = c.foto || ''; $('#e-foto').hidden = !c.foto; $('#e-foto-q').hidden = !c.foto;
+  const o = c.proyecto || {};
+  $('#e-orig').textContent = o.origen === 'disenador' ? `Cantidades calculadas del diseño «${o.nombre}»${o.exportado ? ' (' + o.exportado + ')' : ''}: ${o.piezas || 0} piezas, ${o.modulos || 0} módulos. Las planchas salen del mismo dimensionado del optimizador.`
+    : o.origen === 'sketchup' ? `Cantidades calculadas del proyecto de SketchUp «${o.nombre}», tal como viene (sin ajustar).` : 'Cotización en blanco: agrega las líneas a mano.';
+  pintarNiveles(); pintarLineas(); pintarResumen(); pintarEstado();
+}
+function pintarNiveles(){
+  $('#e-niveles').innerHTML = (AJ.niveles || []).map((n, i) => `<button class="btn sm" type="button" data-i="${i}" aria-pressed="${Math.abs(+COT.utilidadPct - +n.p) < 0.01}">${esc(n.n)} · ${fmt(n.p)} %</button>`).join('');
+}
+$('#e-niveles').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; COT.utilidadPct = +AJ.niveles[+b.dataset.i].p; $('[data-n="utilidadPct"]').value = fmt(COT.utilidadPct); cambio(); pintarNiveles(); });
+function pintarLineas(){
+  const c = COT, tb = $('#t-lineas tbody'), orden = ['tablero', 'canto', 'herraje', 'zocalo', 'cubierta', 'led', 'otro'];
+  let h = '';
+  for (const cat of orden){
+    const ls = c.lineas.filter(l => (l.cat || 'otro') === cat); if (!ls.length) continue;
+    h += `<tr class="grupo"><td colspan="5">${CATS[cat]}</td></tr>`;
+    for (const l of ls){
+      const p = precioDe(l), sub = (+l.cant || 0) * (+l.precio || 0), falta = !l.excluir && !(+l.precio > 0);
+      const lista = p && Math.round(p.precio) !== Math.round(+l.precio || 0) ? `<small>En la lista: ${peso(p.precio)}</small>` : '';
+      h += `<tr data-l="${esc(l.id)}" class="${l.excluir ? 'excl' : ''} ${falta ? 'falta' : ''}">
+        <td><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-f="incl" ${l.excluir ? '' : 'checked'} title="Incluir en la cotización" style="margin-top:4px">
+          <span>${l.manual ? `<input class="in" data-f="nombre" value="${esc(l.nombre)}" placeholder="Descripción">` : esc(l.nombre)}<small>${esc(l.unidad)}${l.detalle ? ' · ' + esc(l.detalle) : ''}</small></span></label></td>
+        <td class="n ct"><input class="in num" data-f="cant" value="${fmt(l.cant, 2)}" inputmode="decimal"></td>
+        <td class="n pr"><input class="in num" data-f="precio" value="${+l.precio ? fmt(l.precio, 0) : ''}" inputmode="numeric" placeholder="Precio">${lista}</td>
+        <td class="n">${peso(sub)}</td>
+        <td>${l.manual ? '<button class="btn sm" type="button" data-f="quitar" title="Quitar línea">✕</button>' : ''}</td></tr>`;
+    }
+  }
+  tb.innerHTML = h || '<tr><td colspan="5" class="mut">Sin líneas. Usa «+ Agregar línea».</td></tr>';
+}
+$('#t-lineas').addEventListener('change', async e => {
+  const tr = e.target.closest('tr[data-l]'); if (!tr) return;
+  const l = COT.lineas.find(x => x.id === tr.dataset.l), f = e.target.dataset.f; if (!l) return;
+  if (f === 'incl') l.excluir = !e.target.checked;
+  else if (f === 'cant') l.cant = num(e.target.value);
+  else if (f === 'nombre') l.nombre = e.target.value;
+  else if (f === 'precio'){ l.precio = num(e.target.value);
+    if (!l.manual && +l.precio > 0) guardarPrecio(l).catch(err => { console.error(err); $('#e-est').textContent = 'El precio no quedó en la lista: ' + N.errorNube(err); }); }
+  cambio(); pintarLineas();
+});
+$('#t-lineas').addEventListener('click', e => { const b = e.target.closest('[data-f="quitar"]'); if (!b) return; const tr = b.closest('tr'); COT.lineas = COT.lineas.filter(x => x.id !== tr.dataset.l); cambio(); pintarLineas(); });
+$('#b-linea').addEventListener('click', () => { COT.lineas.push({ id: 'm' + Date.now().toString(36), cat: 'otro', clave: '', nombre: '', cant: 1, unidad: 'unidad', precio: 0, excluir: false, manual: true, detalle: '' }); cambio(); pintarLineas(); const ins = $$('#t-lineas input[data-f="nombre"]'); if (ins.length) ins[ins.length - 1].focus(); });
+$('#b-precios').addEventListener('click', () => { let n = 0; for (const l of COT.lineas){ if (l.manual) continue; const p = precioDe(l); if (p && Math.round(p.precio) !== Math.round(+l.precio || 0)){ l.precio = p.precio; n++; } } cambio(); pintarLineas(); $('#e-est').textContent = n ? `${n} precio${n > 1 ? 's' : ''} actualizado${n > 1 ? 's' : ''} desde la lista.` : 'Los precios ya están al día con la lista.'; });
+
+$('#v-editar').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.c){ set(COT, el.dataset.c, el.value); cambio(); }
+  if (el.dataset.n){
+    const p = el.dataset.n, v = num(el.value), antes = +get(COT, p) || 0;
+    if (p === 'dias'){ if (Math.abs((+COT.mo.diasMaestro || 0) - antes) < 1e-9){ COT.mo.diasMaestro = v; $('[data-n="mo.diasMaestro"]').value = v ? fmt(v, 2) : ''; } if (Math.abs((+COT.mo.diasAyudante || 0) - antes) < 1e-9){ COT.mo.diasAyudante = v; $('[data-n="mo.diasAyudante"]').value = v ? fmt(v, 2) : ''; } }
+    set(COT, p, v); cambio(); if (p === 'utilidadPct') pintarNiveles();
+  }
+});
+function cambio(){ SUCIO = true; pintarResumen(); pintarEstado(); }
+function pintarEstado(){ $('#e-est').textContent = SUCIO ? 'Sin guardar' : (COT.actualizada ? 'Guardada ' + fecha(COT.actualizada) : ''); }
+function pintarResumen(){
+  const c = COT, r = calcular(c), sumar = c.iva === 'sumar', ivaTxt = sumar && c.preciosConIva !== 'no';
+  const fila = (a, b, cls = '') => `<span class="${cls}">${a}</span><span class="n ${cls}">${b}</span>`;
+  $('#e-res').innerHTML =
+    fila(`Materiales${ivaTxt ? ` <span class="mut peq">(${peso(r.matBruto)} con IVA)</span>` : ''}`, peso(r.mat)) +
+    fila(`Gastos variables <span class="mut peq">(${fmt(c.variablesPct)} % de materiales)</span>`, peso(r.variables)) +
+    fila(`Mano de obra <span class="mut peq">(maestro ${fmt(c.mo.diasMaestro, 2)} d × ${peso(c.mo.valorMaestro)} + ayudante ${fmt(c.mo.diasAyudante, 2)} d × ${peso(c.mo.valorAyudante)})</span>`, peso(r.mo)) +
+    fila(`Gastos fijos <span class="mut peq">(${fmt(c.dias, 2)} d × ${peso(c.fijosDia)})</span>`, peso(r.fijos)) +
+    '<span class="sep"></span>' + fila('<b>Costo total</b>', `<b>${peso(r.costo)}</b>`) +
+    fila(`Utilidad <span class="mut peq">(${fmt(c.utilidadPct)} %)</span>`, peso(r.utilidad)) +
+    (sumar ? fila('IVA 19 %', peso(r.iva)) : '') +
+    '<span class="sep"></span>' + fila(`<span class="big">Total para el cliente</span>`, `<span class="big">${peso(r.total)}</span>`) +
+    (r.faltan ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">${r.faltan} línea${r.faltan > 1 ? 's' : ''} sin precio: el total todavía no está completo.</span>` : '') +
+    (!(c.dias > 0) ? `<span class="aviso" style="grid-column:1/3;margin:8px 0 0">Faltan los días de trabajo: sin eso no se suman la mano de obra ni los gastos fijos.</span>` : '');
+  $('#e-tot').textContent = peso(r.total);
+}
+
+/* foto */
+$('#e-foto-f').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { COT.foto = await achicar(f, 1400); $('#e-foto').src = COT.foto; $('#e-foto').hidden = false; $('#e-foto-q').hidden = false; cambio(); }
+  catch(err){ alert('No se pudo leer la imagen.'); }
+});
+$('#e-foto-q').addEventListener('click', () => { COT.foto = ''; $('#e-foto').hidden = true; $('#e-foto-q').hidden = true; cambio(); });
+async function achicar(blob, lado){
+  const bm = await createImageBitmap(blob), k = Math.min(1, lado / Math.max(bm.width, bm.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+  let q = 0.85, url = cv.toDataURL('image/jpeg', q); while (url.length > 450000 && q > 0.5){ q -= 0.1; url = cv.toDataURL('image/jpeg', q); }
+  return url;
+}
+
+/* guardar, versión, borrar */
+$('#b-guardar').addEventListener('click', guardar);
+async function guardar(){
+  const b = $('#b-guardar'); b.disabled = true; $('#e-est').textContent = 'Guardando…';
+  try {
+    const c = COT;
+    if (!c.numero) c.numero = await siguienteNumero();
+    c.actualizada = Date.now(); c.resumen = calcular(c);
+    const datos = copia(c); delete datos.id;
+    const ref = c.id ? DB.collection(COL.cot).doc(c.id) : DB.collection(COL.cot).doc();
+    await ref.set(datos); c.id = ref.id;
+    if (MANIF && MANIF.length < 900000){ await DB.collection(COL.cot).doc(c.id).collection('archivos').doc('proyecto').set({ j: MANIF, guardado: Date.now() }); MANIF = null; }
+    SUCIO = false; pintarEditor(); $('#e-est').textContent = 'Guardada.';
+  } catch(err){ console.error(err); $('#e-est').textContent = 'No se pudo guardar: ' + N.errorNube(err); }
+  finally { b.disabled = false; }
+}
+$('#b-duplicar').addEventListener('click', async () => {
+  if (SUCIO && !confirm('La versión actual tiene cambios sin guardar. ¿Crear la nueva versión igual (sin esos cambios en la anterior)?')) return;
+  const c = copia(COT); delete c.id; c.version = (+COT.version || 1) + 1; c.estado = 'borrador'; c.creada = Date.now(); c.creadoPor = (N.usuario && N.usuario.email) || '';
+  editar(c, null); $('#e-est').textContent = `Versión ${c.version} (sin guardar). Mantiene el mismo número.`;
+});
+$('#b-borrar').addEventListener('click', async () => {
+  if (!COT.id){ SUCIO = false; verVista('lista'); return; }
+  if (!confirm('¿Borrar esta cotización? No se puede deshacer.')) return;
+  try { await DB.collection(COL.cot).doc(COT.id).delete(); SUCIO = false; COT = null; verVista('lista'); }
+  catch(err){ alert('No se pudo borrar: ' + N.errorNube(err)); }
+});
+$('#b-volver').addEventListener('click', () => { if (SUCIO && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return; SUCIO = false; verVista('lista'); });
+window.addEventListener('beforeunload', e => { if (SUCIO){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- documento para el cliente (sin costos ni IVA desglosado) ---------- */
+$('#b-doc').addEventListener('click', () => {
+  const c = COT, r = calcular(c), e = AJ.empresa || {}, hoy = c.actualizada || Date.now(), vence = hoy + (+c.cond.validez || 0) * 864e5;
+  const cli = [['Cliente', c.cliente.nombre], ['Teléfono', c.cliente.telefono], ['Correo', c.cliente.correo], ['Dirección', c.cliente.direccion]].filter(x => x[1]);
+  const sec = (t, x) => x && String(x).trim() ? `<h2>${t}</h2><p>${esc(x)}</p>` : '';
+  $('#doc').innerHTML = `
+    <div class="cab"><img src="../comun/logo.svg" alt="Palmira Diseño &amp; Mueblería"><div class="dat"><b>COTIZACIÓN${c.numero ? ' N° ' + String(c.numero).padStart(4, '0') : ''}${c.version > 1 ? ' · v' + c.version : ''}</b>
+      ${esc(new Date(hoy).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }))}${+c.cond.validez ? `<br>Válida hasta el ${esc(new Date(vence).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}</div></div>
+    ${cli.length ? `<div class="cli">${cli.map(([a, b]) => `<span>${a}</span><b>${esc(b)}</b>`).join('')}</div>` : ''}
+    <h2>${esc(c.proyecto.nombre || 'Proyecto')}</h2>
+    ${c.foto ? `<img class="f" src="${c.foto}" alt="">` : ''}
+    ${c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}
+    <div class="total"><span>Valor total</span><b>${peso(r.total)}</b></div>
+    ${+c.cond.plazo ? `<p><b>Plazo de entrega:</b> ${fmt(c.cond.plazo, 0)} días hábiles desde la confirmación del pedido.</p>` : ''}
+    ${sec('Forma de pago', c.cond.pago)}${sec('Incluye', c.cond.incluye)}${sec('No incluye', c.cond.noIncluye)}${sec('Notas', c.cond.notas)}
+    <div class="pf"><span>Palmira Diseño &amp; Mueblería${e.ciudad ? ' · ' + esc(e.ciudad) : ''}</span><span>${[e.telefonos, e.correo, e.instagram].filter(Boolean).map(esc).join(' · ')}</span></div>`;
+  $('#velo').hidden = false;
+  if (r.faltan || SUCIO) $('#d-imp').title = r.faltan ? 'Ojo: hay líneas sin precio.' : 'Ojo: la cotización tiene cambios sin guardar.';
+});
+$('#d-cerrar').addEventListener('click', () => { $('#velo').hidden = true; });
+$('#d-imp').addEventListener('click', () => {
+  const nom = `Cotizacion ${COT.numero ? String(COT.numero).padStart(4, '0') : ''} ${COT.cliente.nombre || ''}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const t = document.title; document.title = nom || 'Cotizacion'; window.print(); setTimeout(() => { document.title = t; }, 1500);
+});
+
+/* ---------- lista de precios ---------- */
+const CATS_ALTA = { tablero: 'Tablero (un color)', 'tablero-marca': 'Tablero (toda una marca)', canto: 'Tapacanto', herraje: 'Herraje', cubierta: 'Cubierta (m²)', zocalo: 'Zócalo', led: 'Luz LED', otro: 'Otro' };
+$('#np-cat').innerHTML = Object.entries(CATS_ALTA).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+function ajustarAlta(){
+  const c = $('#np-cat').value, tab = c === 'tablero' || c === 'tablero-marca';
+  $('#np-e-l').hidden = !tab; $('#np-marca-l').hidden = true;
+  $('#np-h').textContent = c === 'tablero' ? 'Color y marca, como en el diseño (ej.: Blanco VESTO)' : c === 'tablero-marca' ? 'Solo la marca (ej.: VESTO): vale para todos sus colores sin precio propio' : c === 'canto' ? 'Como en el diseño (ej.: Canto Blanco VESTO). Escribe * para cualquier tapacanto sin precio propio' : 'Tal como aparece en las cotizaciones';
+  $('#np-u').value = { tablero: 'plancha', 'tablero-marca': 'plancha', canto: 'metro', cubierta: 'm²', zocalo: 'tira de 200 cm', led: 'unidad', herraje: 'unidad', otro: 'unidad' }[c];
+}
+$('#np-cat').addEventListener('change', ajustarAlta); ajustarAlta();
+$('#np-ok').addEventListener('click', async () => {
+  const cat = $('#np-cat').value, nom = $('#np-nom').value.trim(), E = num($('#np-e').value), p = num($('#np-p').value), m = $('#np-msg');
+  if (!nom || !(p > 0) || ((cat === 'tablero' || cat === 'tablero-marca') && !(E > 0))){ m.textContent = 'Falta el nombre, el precio' + (cat.startsWith('tablero') ? ' o el espesor' : '') + '.'; return; }
+  const nombre = cat === 'tablero' ? `${nom} ${fmt(E)} mm` : cat === 'tablero-marca' ? `${nom.toUpperCase()} ${fmt(E)} mm (toda la marca)` : nom;
+  const clave = cat === 'tablero' ? claveDe('tablero', nom, E) : cat === 'tablero-marca' ? claveDe('tablero-marca', nom.toUpperCase(), E) : claveDe(cat, nom);
+  try { await guardarPrecio({ cat, clave, nombre, unidad: $('#np-u').value.trim() || 'unidad', precio: p, E: cat.startsWith('tablero') ? E : null });
+    m.textContent = `Agregado: ${nombre}, ${peso(p)}.`; $('#np-nom').value = ''; $('#np-p').value = ''; }
+  catch(err){ m.textContent = 'No se pudo agregar: ' + N.errorNube(err); }
+});
+function pintarPrecios(){
+  const q = norm($('#p-buscar').value), ls = [...PRECIOS.values()].filter(p => !q || norm(p.nombre).includes(q));
+  $('#p-iva').textContent = AJ.preciosConIva === 'no' ? 'Precios sin IVA.' : 'Precios con IVA, como en la boleta o factura.';
+  const orden = ['tablero', 'tablero-marca', 'canto', 'herraje', 'zocalo', 'cubierta', 'led', 'otro']; let h = '';
+  for (const cat of orden){
+    const g = ls.filter(p => (p.cat || 'otro') === cat).sort((a, b) => String(a.nombre).localeCompare(b.nombre, 'es')); if (!g.length) continue;
+    h += `<tr class="grupo"><td colspan="5">${cat === 'tablero-marca' ? 'Tableros por marca' : CATS[cat] || cat}</td></tr>` + g.map(p => `<tr data-id="${esc(p.id)}">
+      <td>${esc(p.nombre)}</td><td>${esc(p.unidad)}</td><td class="n pr"><input class="in num" value="${fmt(p.precio, 0)}" inputmode="numeric" data-p></td>
+      <td class="mut peq">${esc(fecha(p.actualizado))}${p.por ? ' · ' + esc(String(p.por).split('@')[0]) : ''}</td><td><button class="btn sm" type="button" data-borrar title="Borrar">✕</button></td></tr>`).join('');
+  }
+  $('#t-precios tbody').innerHTML = h || '<tr><td colspan="5" class="mut">La lista está vacía. Se va llenando sola cuando escribes precios en una cotización, o puedes agregarlos arriba.</td></tr>';
+}
+$('#p-buscar').addEventListener('input', pintarPrecios);
+$('#t-precios').addEventListener('change', async e => {
+  if (!e.target.matches('[data-p]')) return; const id = e.target.closest('tr').dataset.id, p = [...PRECIOS.values()].find(x => x.id === id); if (!p) return;
+  const v = num(e.target.value); if (!(v > 0)) return;
+  try { await DB.collection(COL.precios).doc(id).set({ ...p, id: undefined, precio: Math.round(v), actualizado: Date.now(), por: (N.usuario && N.usuario.email) || '' }); }
+  catch(err){ alert('No se pudo guardar: ' + N.errorNube(err)); }
+});
+$('#t-precios').addEventListener('click', async e => {
+  if (!e.target.closest('[data-borrar]')) return; const tr = e.target.closest('tr'), p = [...PRECIOS.values()].find(x => x.id === tr.dataset.id);
+  if (!p || !confirm(`¿Borrar el precio de «${p.nombre}»?`)) return;
+  try { await DB.collection(COL.precios).doc(tr.dataset.id).delete(); } catch(err){ alert('No se pudo borrar: ' + N.errorNube(err)); }
+});
+
+/* ---------- costos del taller ---------- */
+let AJE = null;
+function pintarAjustes(){
+  AJE = copia(AJ);
+  $$('[data-a]', $('#v-ajustes')).forEach(el => { const v = get(AJE, el.dataset.a); el.value = el.classList.contains('num') ? (v ? fmt(v, 2) : '') : (v == null ? '' : String(v)); });
+  pintarFijos(); pintarNivelesAj();
+}
+function pintarFijos(){
+  $('#a-fijos').innerHTML = AJE.fijos.map((f, i) => `<div class="fila" data-i="${i}"><input class="in" data-ff="n" value="${esc(f.n)}" style="flex:2;min-width:160px"><input class="in num" data-ff="v" value="${f.v ? fmt(f.v, 0) : ''}" inputmode="numeric" placeholder="Monto mensual" style="flex:1;min-width:120px"><button class="btn sm" type="button" data-ff="x" title="Quitar">✕</button></div>`).join('');
+  $('#a-fijo-tot').textContent = `Total del mes: ${peso(fijosMes(AJE))} · por día de trabajo: ${peso(fijoDia(AJE))}`;
+}
+function pintarNivelesAj(){
+  $('#a-niveles').innerHTML = AJE.niveles.map((n, i) => `<div class="fila" data-i="${i}"><input class="in" data-nv="n" value="${esc(n.n)}" style="flex:2;min-width:160px"><input class="in num" data-nv="p" value="${fmt(n.p)}" inputmode="decimal" style="width:90px"><span>%</span><button class="btn sm" type="button" data-nv="x" title="Quitar">✕</button></div>`).join('');
+}
+$('#v-ajustes').addEventListener('input', e => {
+  const el = e.target, fi = el.closest('[data-i]');
+  if (el.dataset.a) set(AJE, el.dataset.a, el.classList.contains('num') ? num(el.value) : el.value);
+  if (el.dataset.ff && fi){ const f = AJE.fijos[+fi.dataset.i]; if (el.dataset.ff === 'n') f.n = el.value; else f.v = num(el.value); $('#a-fijo-tot').textContent = `Total del mes: ${peso(fijosMes(AJE))} · por día de trabajo: ${peso(fijoDia(AJE))}`; }
+  if (el.dataset.nv && fi){ const n = AJE.niveles[+fi.dataset.i]; if (el.dataset.nv === 'n') n.n = el.value; else n.p = num(el.value); }
+  if (el.dataset.a === 'diasMes') $('#a-fijo-tot').textContent = `Total del mes: ${peso(fijosMes(AJE))} · por día de trabajo: ${peso(fijoDia(AJE))}`;
+  $('#a-est').textContent = 'Sin guardar';
+});
+$('#v-ajustes').addEventListener('change', e => { if (e.target.matches('select[data-a]')) $('#a-est').textContent = 'Sin guardar'; });
+$('#v-ajustes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const fi = b.closest('[data-i]');
+  if (b.dataset.ff === 'x'){ AJE.fijos.splice(+fi.dataset.i, 1); pintarFijos(); }
+  if (b.dataset.nv === 'x'){ AJE.niveles.splice(+fi.dataset.i, 1); pintarNivelesAj(); }
+});
+$('#a-fijo-mas').addEventListener('click', () => { AJE.fijos.push({ n: '', v: 0 }); pintarFijos(); const ins = $$('#a-fijos [data-ff="n"]'); ins[ins.length - 1].focus(); });
+$('#a-nivel-mas').addEventListener('click', () => { AJE.niveles.push({ n: '', p: 35 }); pintarNivelesAj(); });
+$('#a-guardar').addEventListener('click', async () => {
+  const b = $('#a-guardar'); b.disabled = true; $('#a-est').textContent = 'Guardando…';
+  AJE.fijos = AJE.fijos.filter(f => f.n || f.v); AJE.niveles = AJE.niveles.filter(n => n.n || n.p).sort((a, b) => a.p - b.p);
+  try { await DB.collection(COL.conf).doc('ajustes').set({ ...AJE, actualizado: Date.now(), por: (N.usuario && N.usuario.email) || '' }); AJ = copia(AJE); pintarAjustes(); $('#a-est').textContent = 'Guardado. Las cotizaciones nuevas usan estos valores; las ya hechas mantienen los suyos.'; }
+  catch(err){ $('#a-est').textContent = 'No se pudo guardar: ' + N.errorNube(err); }
+  finally { b.disabled = false; }
+});
+
+/* ---------- inicio: cuenta, datos y proyecto que llega del diseñador ---------- */
+$('[data-cuenta-abrir]').addEventListener('click', () => N.abrirCuenta());
+function desdeDisenador(){
+  let q; try { q = new URLSearchParams(location.search); } catch(_){ return null; }
+  if (q.get('desde') !== 'disenador') return null;
+  let d = null; try { d = JSON.parse(localStorage.getItem('palmira-taller:a-cotizar') || 'null'); } catch(_){}
+  return d && d.manifiesto ? d : null;
+}
+async function arrancar(){
+  try { const n = await N.nube(); DB = n.db; }
+  catch(e){ $('#sin-cuenta').hidden = false; $('#sin-cuenta-msg').textContent = 'No se pudo conectar con la base de datos: ' + N.errorNube(e); return; }
+  if (!N.usuario){ $('#sin-cuenta').hidden = false; return; }
+  $('#con-cuenta').hidden = false;
+  try { await cargarAjustes(); } catch(e){ console.error(e); }
+  const preciosListos = escucharPrecios(); escucharLista();
+  const d = desdeDisenador();
+  if (d){
+    await preciosListos;
+    try { let foto = d.foto || ''; if (foto.length > 450000){ try { foto = await achicar(await (await fetch(foto)).blob(), 1400); } catch(_){ foto = ''; } }
+      const raw = JSON.parse(d.manifiesto), c = nueva({ raw, foto, disenoId: d.disenoId || '' });
+      try { localStorage.removeItem('palmira-taller:a-cotizar'); } catch(_){}
+      try { history.replaceState(null, '', location.pathname); } catch(_){}
+      editar(c, d.manifiesto); $('#e-est').textContent = 'Cotización nueva desde el diseño (sin guardar).'; return; }
+    catch(e){ console.error(e); alert('No se pudo leer el proyecto que llegó del diseñador: ' + e.message); }
+  }
+  verVista('lista');
+}
+N.nube().then(() => { const antes = N.usuario ? N.usuario.uid : null; N.alCambiar(u => { if ((u ? u.uid : null) !== antes) location.reload(); }); }).catch(() => {});
+arrancar();
+window.__cot = { calcular, lineasDe, descripcionDe, get COT(){ return COT; }, get AJ(){ return AJ; }, get PRECIOS(){ return PRECIOS; } };
+})();
+</script>
+</body>
+</html>
