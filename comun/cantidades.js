@@ -45,6 +45,13 @@
     }
     return { n: tabs.length, uso: tabs.length ? tabs.reduce((s, b) => s + b.area, 0) / (tabs.length * Lb * Ab) : 0, noCaben: malas.length };
   }
+  /* dos cajas [x0,y0,z0,x1,y1,z1] que se tocan por un costado: largo del contacto y eje en que se mide (0 = x, 1 = y) */
+  function contacto(a, b){
+    const t = 3; if (Math.min(a[5], b[5]) - Math.max(a[2], b[2]) < -t) return null;
+    if (Math.abs(a[3] - b[0]) <= t || Math.abs(b[3] - a[0]) <= t){ const l = Math.min(a[4], b[4]) - Math.max(a[1], b[1]); if (l > t) return { eje: 1, l }; }
+    if (Math.abs(a[4] - b[1]) <= t || Math.abs(b[4] - a[1]) <= t){ const l = Math.min(a[3], b[3]) - Math.max(a[0], b[0]); if (l > t) return { eje: 0, l }; }
+    return null;
+  }
   /* barras (perfiles, zócalo): primero el tramo más largo, en la primera barra donde quepa */
   function barras(largos, barra, corte){
     const bs = [];
@@ -113,14 +120,31 @@
       const ls = raw.zocalo.tramos.map(t => +t.largo || 0), tira = +raw.zocalo.tira_mm || 2000;
       zocalo = { nombre: raw.zocalo.material || 'Zócalo', cant: barras(ls, tira, 5), unidad: `tira de ${r1(tira / 10)} cm`, m: Math.round(ls.reduce((s, v) => s + v, 0) / 10) / 100 };
     }
-    const cubs = new Map();
-    for (const c of raw.cubiertas || []){
+    /* cubiertas: la cubierta se cobra por metro lineal, medido por el lado de la pared. En una esquina, el tramo que llega
+       al otro suma la profundidad del otro (cubierta en L de 2.090 y 2.140 por pared = 4,23 m lineales).
+       Respaldo bajo en metros lineales, respaldo completo en m², regrueso en metros. */
+    const cubs = new Map(), pzs = raw.cubiertas || [];
+    for (const c of pzs){
       const k = c.mat || 'Cubierta';
-      if (!cubs.has(k)) cubs.set(k, { mat: k, m2: 0, regrueso: 0, piezas: 0 });
-      const o = cubs.get(k); o.piezas++;
-      if (c.tipo === 'regrueso') o.regrueso += (+c.largo || 0) / 1000; else o.m2 += (+c.largo || 0) * (+c.ancho || 0) / 1e6;
+      if (!cubs.has(k)) cubs.set(k, { mat: k, ml: 0, tramos: [], m2: 0, respMl: 0, respM2: 0, regrueso: 0, piezas: 0 });
+      const o = cubs.get(k), L = +c.largo || 0, A = +c.ancho || 0; o.piezas++;
+      if (c.tipo === 'regrueso') o.regrueso += L / 1000;
+      else if (c.tipo === 'respaldo') o.respMl += L / 1000;
+      else if (c.tipo === 'respaldo completo') o.respM2 += L * A / 1e6;
+      else o.m2 += L * A / 1e6;
     }
-    const cubiertas = [...cubs.values()].map(o => ({ ...o, m2: Math.round(o.m2 * 100) / 100, regrueso: r1(o.regrueso) }));
+    for (const o of cubs.values()){
+      const ts = pzs.filter(p => (p.mat || 'Cubierta') === o.mat && (p.tipo === 'cubierta' || !p.tipo)).map(p => ({ p, L: +p.largo || 0, extra: 0, b: Array.isArray(p.caja_mm) && p.caja_mm.length === 6 ? p.caja_mm.map(Number) : null }));
+      for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++){
+        const a = ts[i], c = ts[j]; if (!a.b || !c.b || a.p.pared === c.p.pared) continue;
+        const t = contacto(a.b, c.b); if (!t) continue;
+        const ea = a.b[3 + t.eje] - a.b[t.eje], ec = c.b[3 + t.eje] - c.b[t.eje];
+        (ea <= ec ? a : c).extra += t.l;
+      }
+      o.tramos = ts.map(x => Math.round(x.L + x.extra)); o.ml = o.tramos.reduce((s, v) => s + v, 0) / 1000;
+    }
+    const r2 = v => Math.round(v * 100) / 100;
+    const cubiertas = [...cubs.values()].map(o => ({ ...o, ml: r2(o.ml), m2: r2(o.m2), respMl: r2(o.respMl), respM2: r2(o.respM2), regrueso: r1(o.regrueso) }));
     /* lo que el cliente ve de la cubierta: material, color, espesor, respaldo y regrueso (del diseñador) */
     let cubInfo = null;
     if (est && est.cub && cubiertas.length){

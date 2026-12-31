@@ -180,11 +180,12 @@
     location.href = '../optimizador/?desde=disenador';
     return true;
   };
-  // proyecto que pasa al cotizador (con la foto del diseño, si se pudo sacar)
-  window.PALMIRA_COTIZAR = (txt, foto) => {
-    try { localStorage.setItem('palmira-taller:a-cotizar', JSON.stringify({ manifiesto: txt, foto: foto || '' })); }
+  // proyecto que pasa al cotizador, con los alzados de cada pared (van en la cotización del cliente)
+  window.PALMIRA_COTIZAR = (txt, foto, alzados) => {
+    const K = 'palmira-taller:a-cotizar', alz = Array.isArray(alzados) ? alzados : [];
+    try { localStorage.setItem(K, JSON.stringify({ manifiesto: txt, foto: foto || '', alzados: alz })); }
     catch(_){
-      try { localStorage.setItem('palmira-taller:a-cotizar', JSON.stringify({ manifiesto: txt, foto: '' })); }
+      try { localStorage.setItem(K, JSON.stringify({ manifiesto: txt, foto: '', alzados: [] })); }
       catch(__){ alert('No se pudo pasar el proyecto al cotizador: el proyecto es demasiado grande para este navegador.'); return false; }
     }
     location.href = '../cotizador/?desde=disenador';
@@ -209,9 +210,8 @@
       const pre = document.getElementById('json'), txt = pre ? pre.textContent : '', st = document.getElementById('s-exp');
       let ok = false; try { const j = JSON.parse(txt); ok = j && Array.isArray(j.muebles) && j.muebles.length > 0; } catch(_){}
       if (!ok){ if (st) st.textContent = 'Todavía no hay muebles para cotizar.'; return; }
-      bc.disabled = true; if (st) st.textContent = 'Preparando la foto del proyecto…';
-      let foto = null; try { if (typeof window.palmiraFoto === 'function') foto = await window.palmiraFoto(1400); } catch(_){}
-      bc.disabled = false; window.PALMIRA_COTIZAR(txt, foto);
+      let alz = []; try { if (typeof window.palmiraAlzados === 'function') alz = window.palmiraAlzados(); } catch(_){}
+      window.PALMIRA_COTIZAR(txt, null, alz);
     });
     const b = document.getElementById('b-optim');
     if (!b) return;

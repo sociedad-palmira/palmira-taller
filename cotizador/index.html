@@ -124,6 +124,10 @@ table.t small{display:block;color:var(--muted);font-size:13px}
 .doc .cli{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:15px}
 .doc .cli span{color:#596059}
 .doc img.f{width:100%;border-radius:6px;margin:6px 0 4px}
+.doc .alzs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 14px;align-items:start}
+.doc .alzs.una{grid-template-columns:minmax(0,1fr)}
+.doc img.alz{width:100%;height:auto;display:block;border:1px solid #e3e1d8;border-radius:4px;break-inside:avoid}
+@media (max-width:600px){.doc .alzs{grid-template-columns:minmax(0,1fr)}}
 .doc .parte{border-top:1px solid #d9ddd4;padding:14px 0 6px;break-inside:avoid}
 .doc .parte .pt{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 .doc .parte h2{margin:0}
@@ -142,6 +146,8 @@ table.t small{display:block;color:var(--muted);font-size:13px}
   html,body{background:#fff!important}
   body>*:not(#velo){display:none!important}
   .doc img.f{width:auto;max-width:100%;max-height:105mm;display:block;margin:6px auto 4px}
+  .doc .alzs{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .doc .alzs.una img.alz{width:auto;max-width:100%;max-height:115mm;margin:0 auto}
   #velo{position:static;background:none;padding:0;overflow:visible}
   #velo .barra{display:none}
   .doc{max-width:none;padding:0;border-radius:0}
@@ -208,10 +214,14 @@ table.t small{display:block;color:var(--muted);font-size:13px}
         <label class="c" style="margin-top:12px">Descripción de los muebles para el cliente<textarea class="in" data-c="proyecto.descripcion" rows="4"></textarea></label>
         <div class="grid g2" style="margin-top:12px">
           <label class="c">Cubierta: características para el cliente<span class="h">Una por línea, como «Respaldo: completo». Si no lleva cubierta, déjalo en blanco.</span><textarea class="in" data-c="proyecto.cubierta" rows="5"></textarea></label>
-          <label class="c">Luz LED: características para el cliente<span class="h">Ubicaciones, puntos de luz y tono. Si no lleva luz, déjalo en blanco.</span><textarea class="in" data-c="proyecto.led" rows="5"></textarea></label>
+          <label class="c">Luz LED: características para el cliente<span class="h">Ubicaciones y tono. Los puntos de luz se escriben en «Mano de obra y gastos». Si no lleva luz, déjalo en blanco.</span><textarea class="in" data-c="proyecto.led" rows="5"></textarea></label>
+        </div>
+        <div style="margin-top:12px" id="e-alz-box" hidden>
+          <div class="fila"><b>Alzados de las paredes</b><span class="mut peq">Salen en la cotización del cliente, con las cotas.</span></div>
+          <div class="grid g2" id="e-alz" style="margin-top:8px"></div>
         </div>
         <div style="margin-top:12px" id="e-foto-box">
-          <div class="fila"><b>Foto del proyecto</b><span class="mut peq">Sale en la cotización del cliente.</span>
+          <div class="fila"><b>Imagen del proyecto</b><span class="mut peq">Sale en la cotización del cliente cuando no hay alzados.</span>
             <label class="btn sm" style="margin-left:auto">Cambiar foto<input type="file" accept="image/*" id="e-foto-f" hidden></label><button class="btn sm" type="button" id="e-foto-q">Quitar</button></div>
           <img class="foto" id="e-foto" alt="" style="margin-top:8px;max-height:360px">
         </div>
@@ -241,6 +251,7 @@ table.t small{display:block;color:var(--muted);font-size:13px}
         <div class="grid g4">
           <label class="c">Mano de obra cubierta<span class="h" id="e-mocub-h">&nbsp;</span><input class="in num" id="e-mocub" inputmode="numeric" placeholder="$"></label>
           <label class="c">Instalación luz LED<span class="h">Precio de este proyecto</span><input class="in num" data-n="instLed" inputmode="numeric" placeholder="$"></label>
+          <label class="c">Puntos de luz<span class="h">Tira, fuente y sensor o interruptor</span><input class="in num" data-n="puntosLed" inputmode="numeric"></label>
           <div style="display:flex;align-items:flex-end"><button class="btn sm" type="button" id="e-mocub-auto" hidden>Igual que la cubierta</button></div>
         </div>
         <h3>Utilidad según el proyecto</h3>
@@ -421,7 +432,8 @@ const espCub = c => c && c.mt && CUB_TIPOS[c.mt] ? CUB_TIPOS[c.mt][1] : 20;
 
 /* tipos de precio: cada uno arma la clave con que el cotizador lo busca, igual que como lo nombra el diseñador */
 const TIPOS = [['melamina', 'Melamina'], ['canto', 'Tapacanto'], ['corredera', 'Correderas'], ['herraje', 'Bisagras, patas y tiradores'], ['gola', 'Perfil gola'],
-  ['zocalo', 'Zócalo'], ['cubierta', 'Cubierta'], ['regrueso', 'Regrueso de cubierta'], ['led', 'Luz LED'], ['otro', 'Otro']];
+  ['zocalo', 'Zócalo'], ['cubierta', 'Cubierta'], ['respaldo', 'Respaldo de cubierta'], ['regrueso', 'Regrueso de cubierta'], ['led', 'Luz LED'], ['otro', 'Otro']];
+const CUBS = ['cubierta', 'respaldo', 'regrueso'];
 const ESP_MEL = [15, 18], ESP_CANTO = [0.45, 1, 1.5, 2], LARGOS_CORR = [25, 30, 35, 40, 45, 50, 55, 60];
 const HERR_FIJOS = [['Bisagra cazoleta 35 mm', 'unidad', 'Bisagra cazoleta 35 mm'], ['Bisagra cazoleta 35 mm 165° (macro apertura)', 'unidad', 'Bisagra 165° (macro apertura)'],
   ['Pata regulable 10.0 cm', 'juego de 4', 'Patas regulables 10 cm'], ['Pata regulable 15.0 cm', 'juego de 4', 'Patas regulables 15 cm'], ['Tirador de asa 14 cm', 'unidad', 'Tirador de asa 14 cm']];
@@ -445,10 +457,12 @@ function armar(tipo, f){
     case 'herraje': { const h = HERR_FIJOS.find(x => x[0] === f.item) || HERR_FIJOS[0]; return { cat: 'herraje', clave: claveDe('herraje', h[0]), nombre: h[2], unidad: h[1] }; }
     case 'gola': { const n = `${f.perfil || GOLAS[0][0]} ${f.color || 'negro'}`; return { cat: 'herraje', clave: claveDe('herraje', n), nombre: n, unidad: 'barra de 320 cm' }; }
     case 'zocalo': { const n = `Zócalo PVC ${f.color || 'aluminio'} 10 mm`; return { cat: 'zocalo', clave: claveDe('zocalo', n), nombre: n, unidad: 'tira de 200 cm' }; }
-    case 'cubierta': case 'regrueso': {
-      const mat = +f.E > 0 ? `${f.color} ${fmt(f.E, 0)} mm` : String(f.color || '');
-      return tipo === 'cubierta' ? { cat: 'cubierta', clave: claveDe('cubierta', mat), nombre: `Cubierta ${mat}`, unidad: 'm²', E: +f.E || null }
-        : { cat: 'cubierta', clave: claveDe('cubierta', 'regrueso ' + mat), nombre: `Regrueso ${mat}`, unidad: 'metro', E: +f.E || null };
+    case 'cubierta': case 'respaldo': case 'regrueso': {
+      const mat = +f.E > 0 ? `${f.color} ${fmt(f.E, 0)} mm` : String(f.color || ''), E = +f.E || null;
+      if (tipo === 'cubierta') return { cat: 'cubierta', clave: claveDe('cubierta', mat), nombre: `Cubierta ${mat}`, unidad: 'metro lineal', E };
+      if (tipo === 'respaldo'){ const cl = f.clase === 'completo' ? 'completo' : 'bajo';
+        return { cat: 'cubierta', clave: claveDe('cubierta', `respaldo ${cl} ${mat}`), nombre: `Respaldo ${cl} ${mat}`, unidad: cl === 'completo' ? 'm²' : 'metro lineal', E }; }
+      return { cat: 'cubierta', clave: claveDe('cubierta', 'regrueso ' + mat), nombre: `Regrueso ${mat}`, unidad: 'metro', E };
     }
     case 'led': { const x = LEDS.find(v => v[0] === f.item) || LEDS[0]; return { cat: 'led', clave: claveDe('led', x[0]), nombre: x[1], unidad: x[2] }; }
     default: return { cat: 'otro', clave: claveDe('herraje', f.nombre), nombre: String(f.nombre || '').trim(), unidad: String(f.unidad || 'unidad').trim() || 'unidad' };
@@ -469,8 +483,9 @@ function inferir(d){
   if ((m = n.match(/^(Perfil gola de aluminio C|Perfil gola de aluminio L|Perfil gola módulo alto|Manilla gola para aéreo) (natural|negro)$/))) return ['gola', { perfil: m[1], color: m[2] }];
   if ((m = n.match(/^Zócalo PVC (aluminio|negro) 10 mm$/))) return ['zocalo', { color: m[1] }];
   if (cat === 'cubierta'){
-    const rg = /^Regrueso /i.test(n), r = n.replace(/^(Cubierta|Regrueso) /i, ''); m = r.match(/^(.+) (\d+(?:[.,]\d+)?) mm$/);
-    return [rg ? 'regrueso' : 'cubierta', m ? { color: m[1], E: num(m[2]) } : { color: r, E: '' }];
+    const rs = n.match(/^Respaldo (bajo|completo) /i), rg = /^Regrueso /i.test(n), r = n.replace(/^(Cubierta|Regrueso|Respaldo (bajo|completo)) /i, '');
+    m = r.match(/^(.+) (\d+(?:[.,]\d+)?) mm$/); const f = m ? { color: m[1], E: num(m[2]) } : { color: r, E: '' };
+    return rs ? ['respaldo', { ...f, clase: rs[1].toLowerCase() }] : [rg ? 'regrueso' : 'cubierta', f];
   }
   if (cat === 'led'){ const x = LEDS.find(v => k === claveDe('led', v[0])); if (x) return ['led', { item: x[0] }]; }
   return ['otro', { nombre: n, unidad: d.unidad || 'unidad' }];
@@ -501,7 +516,10 @@ function lineasDe(c){
   if (c.zocalo){ const [t, f] = inferir({ cat: 'zocalo', nombre: c.zocalo.nombre }); add(t, f, { nombre: c.zocalo.nombre, cant: c.zocalo.cant, unidad: c.zocalo.unidad, detalle: `${fmt(c.zocalo.m, 2)} m` }); }
   for (const cu of c.cubiertas){
     const m = String(cu.mat).match(/^(.+) (\d+(?:[.,]\d+)?) mm$/), f = m ? { color: m[1], E: num(m[2]) } : { color: cu.mat, E: '' };
-    if (cu.m2 > 0) add('cubierta', f, { cant: cu.m2, detalle: 'Cubierta y respaldos (marmolería)' });
+    const ms = v => fmt(v / 1000, 2);
+    if (cu.ml > 0) add('cubierta', f, { cant: cu.ml, detalle: `${cu.tramos.map(ms).join(' + ')} m, medidos por el lado de la pared (marmolería)` });
+    if (cu.respMl > 0) add('respaldo', { ...f, clase: 'bajo' }, { cant: cu.respMl, detalle: '' });
+    if (cu.respM2 > 0) add('respaldo', { ...f, clase: 'completo' }, { cant: cu.respM2, detalle: '' });
     if (cu.regrueso > 0) add('regrueso', f, { cant: cu.regrueso, detalle: '' });
   }
   if (c.led){
@@ -542,7 +560,7 @@ function textoLed(c){
   const l = c.led; if (!l) return '';
   const Z = { aereos: 'bajo los muebles aéreos', repisas: 'en las repisas', zocalo: 'en el zócalo', vidrio: 'en los muebles con puertas de vidrio' };
   const zs = (l.zonas || []).map(z => Z[z] || z), tono = { 3000: 'cálida', 4000: 'neutra', 6000: 'fría' }[l.tono];
-  return [...(zs.length ? [`Ubicación: ${yLista(zs)}`] : []), `Puntos de luz: ${l.puntos} (cada uno con su tira LED, fuente de poder y sensor)`,
+  return [...(zs.length ? [`Ubicación: ${yLista(zs)}`] : []),
     ...(l.tono ? [`Luz: ${tono ? tono + ' ' : ''}(${fmt(l.tono, 0)} K)`] : [])].join('\n');
 }
 
@@ -578,7 +596,7 @@ function calcular(c){
 function nueva(desde){
   const c = { numero: null, version: 1, estado: 'borrador', creada: Date.now(), actualizada: Date.now(),
     cliente: { nombre: '', telefono: '', correo: '', direccion: '' }, proyecto: { nombre: '', descripcion: '', cubierta: '', led: '', origen: 'manual', exportado: '', disenoId: '' },
-    foto: '', lineas: [], dias: 0, moCub: null, instLed: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
+    foto: '', alzados: [], lineas: [], dias: 0, moCub: null, instLed: 0, puntosLed: 0, mo: { diasMaestro: 0, diasAyudante: 0, valorMaestro: +AJ.maestro || 0, valorAyudante: +AJ.ayudante || 0 },
     variablesPct: +AJ.variablesPct || 0, fijosDia: Math.round(fijoDia(AJ)), utilidadPct: (AJ.niveles[0] || { p: 30 }).p,
     iva: AJ.iva, preciosConIva: AJ.preciosConIva, redondeo: +AJ.redondeo || 1,
     cond: { plazo: 0, validez: +AJ.validez || 15, pago: AJ.pago, incluye: AJ.incluye, noIncluye: AJ.noIncluye, notas: '' },
@@ -587,6 +605,8 @@ function nueva(desde){
     const q = Q.calcular(desde.raw);
     c.proyecto = { nombre: q.nombre, descripcion: descripcionDe(q), cubierta: textoCubierta(q), led: textoLed(q), origen: q.origen, exportado: q.exportado, disenoId: desde.disenoId || '', piezas: q.piezas, modulos: q.modulos.length };
     c.lineas = lineasDe(q); c.foto = desde.foto || '';
+    const alz = (Array.isArray(desde.alzados) ? desde.alzados : []).filter(a => a && typeof a.svg === 'string' && a.svg.startsWith('<svg'));
+    if (JSON.stringify(alz).length < 600000) c.alzados = alz.map(a => ({ k: +a.k || 0, svg: a.svg }));
   }
   return c;
 }
@@ -684,6 +704,9 @@ function pintarEditor(){
   $$('[data-n]', $('#v-editar')).forEach(el => { const v = get(c, el.dataset.n); el.value = v ? fmt(v, 2) : ''; });
   $('#e-fijodia-h').textContent = `Del mes: ${peso(fijosMes(AJ))} ÷ ${fmt(AJ.diasMes, 0)} días`;
   $('#e-foto').src = c.foto || ''; $('#e-foto').hidden = !c.foto; $('#e-foto-q').hidden = !c.foto;
+  const alz = Array.isArray(c.alzados) ? c.alzados : [];
+  $('#e-alz-box').hidden = !alz.length; $('#e-foto-box').hidden = !!alz.length;
+  $('#e-alz').innerHTML = alz.map(a => `<img class="foto" src="${svgUrl(a.svg)}" alt="Alzado de la pared ${esc(a.k)}" style="width:100%;background:#fff">`).join('');
   const o = c.proyecto || {};
   $('#e-orig').textContent = o.origen === 'disenador' ? `Cantidades calculadas del diseño «${o.nombre}»${o.exportado ? ' (' + o.exportado + ')' : ''}: ${o.piezas || 0} piezas, ${o.modulos || 0} módulos. Las planchas salen del mismo dimensionado del optimizador.`
     : o.origen === 'sketchup' ? `Cantidades calculadas del proyecto de SketchUp «${o.nombre}», tal como viene (sin ajustar).` : 'Cotización en blanco: agrega las líneas a mano.';
@@ -734,10 +757,19 @@ $('#v-editar').addEventListener('input', e => {
   if (el.dataset.n){
     const p = el.dataset.n, v = num(el.value), antes = +get(COT, p) || 0;
     if (p === 'dias'){ if (Math.abs((+COT.mo.diasMaestro || 0) - antes) < 1e-9){ COT.mo.diasMaestro = v; $('[data-n="mo.diasMaestro"]').value = v ? fmt(v, 2) : ''; } if (Math.abs((+COT.mo.diasAyudante || 0) - antes) < 1e-9){ COT.mo.diasAyudante = v; $('[data-n="mo.diasAyudante"]').value = v ? fmt(v, 2) : ''; } }
-    set(COT, p, v); cambio(); if (p === 'utilidadPct') pintarNiveles();
+    set(COT, p, v); if (p === 'puntosLed'){ puntosALineas(); pintarLineas(); } cambio(); if (p === 'utilidadPct') pintarNiveles();
   }
 });
 function cambio(){ SUCIO = true; pintarResumen(); pintarEstado(); }
+/* cada punto de luz lleva su fuente y su sensor: con más puntos que los del diseño, suben esas cantidades */
+function puntosALineas(){
+  const n = Math.max(0, Math.round(+COT.puntosLed || 0));
+  for (const l of COT.lineas){
+    if (!/^led\|(fuente|sensor)\|/.test(l.clave || '')) continue;
+    if (l.cantDiseno == null) l.cantDiseno = +l.cant || 0;
+    l.cant = Math.max(l.cantDiseno, n);
+  }
+}
 function pintarMoCub(r){
   const c = COT, auto = c.moCub == null && 'moCub' in c, inp = $('#e-mocub');
   if (document.activeElement !== inp) inp.value = auto ? (r.cubBruto > 0 ? fmt(r.cubBruto, 0) : '') : (+c.moCub ? fmt(c.moCub, 0) : '');
@@ -770,6 +802,8 @@ function pintarResumen(){
   pintarMoCub(r);
 }
 
+/* alzados: SVG del diseñador, como imagen (así no corre nada de lo que traiga) */
+const svgUrl = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(String(svg || ''));
 /* foto */
 $('#e-foto-f').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -815,6 +849,13 @@ $('#b-volver').addEventListener('click', () => { if (SUCIO && !confirm('Hay camb
 window.addEventListener('beforeunload', e => { if (SUCIO){ e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- documento para el cliente (sin costos ni IVA desglosado) ---------- */
+/* luz para el cliente: el texto de la cotización con los puntos de luz escritos a mano, después de la ubicación */
+function textoLedCliente(c){
+  const n = Math.round(+c.puntosLed || 0); let ls = String(c.proyecto.led || '').split('\n');
+  if (n > 0){ ls = ls.filter(x => !/^\s*puntos de luz\s*:/i.test(x)); const i = ls.findIndex(x => /^\s*ubicaci[oó]n\s*:/i.test(x));
+    ls.splice(i + 1, 0, `Puntos de luz: ${n}`); }
+  return ls.join('\n');
+}
 /* «Clave: valor» por línea va en dos columnas; el resto, como texto */
 function caracteristicas(txt){
   const ls = String(txt || '').split('\n').map(x => x.trim()).filter(Boolean); if (!ls.length) return '';
@@ -832,13 +873,14 @@ $('#b-doc').addEventListener('click', () => {
       ${esc(new Date(hoy).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }))}${+c.cond.validez ? `<br>Válida hasta el ${esc(new Date(vence).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}</div></div>
     ${cli.length ? `<div class="cli">${cli.map(([a, b]) => `<span>${a}</span><b>${esc(b)}</b>`).join('')}</div>` : ''}
     <h2>${esc(c.proyecto.nombre || 'Proyecto')}</h2>
-    ${c.foto ? `<img class="f" src="${c.foto}" alt="">` : ''}
+    ${Array.isArray(c.alzados) && c.alzados.length ? `<div class="alzs${c.alzados.length === 1 ? ' una' : ''}">${c.alzados.map(a => `<img class="alz" src="${svgUrl(a.svg)}" alt="Alzado de la pared ${esc(a.k)}">`).join('')}</div>`
+      : c.foto ? `<img class="f" src="${c.foto}" alt="">` : ''}
     ${r.partes.cub || r.partes.led ? `
       <div class="parte"><div class="pt"><h2>Muebles</h2><b>${peso(r.partes.mue)}</b></div>
         <p class="sub">${r.partes.cub && r.partes.led ? 'Sin cubierta ni luz LED' : r.partes.cub ? 'Sin cubierta' : 'Sin luz LED'}</p>
         ${c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}</div>
       ${r.partes.cub ? `<div class="parte"><div class="pt"><h2>Cubierta</h2><b>${peso(r.partes.cub)}</b></div>${caracteristicas(c.proyecto.cubierta)}</div>` : ''}
-      ${r.partes.led ? `<div class="parte"><div class="pt"><h2>Luz LED</h2><b>${peso(r.partes.led)}</b></div>${caracteristicas(c.proyecto.led)}</div>` : ''}`
+      ${r.partes.led ? `<div class="parte"><div class="pt"><h2>Luz LED</h2><b>${peso(r.partes.led)}</b></div>${caracteristicas(textoLedCliente(c))}</div>` : ''}`
     : c.proyecto.descripcion ? `<p>${esc(c.proyecto.descripcion)}</p>` : ''}
     <div class="total"><span>Valor total</span><b>${peso(r.total)}</b></div>
     ${+c.cond.plazo ? `<p><b>Plazo de entrega:</b> ${fmt(c.cond.plazo, 0)} días hábiles desde la confirmación del pedido.</p>` : ''}
@@ -859,8 +901,8 @@ const OPC = (vals, sel) => vals.map(([v, t]) => `<option value="${esc(v)}"${Stri
 const selec = (id, opts, sel) => `<select class="in" id="${id}">${OPC(opts, sel)}</select>`;
 $('#np-tipo').innerHTML = OPC(TIPOS, 'melamina');
 function camposHTML(t, f){
-  if (t === 'melamina' || t === 'canto' || t === 'cubierta' || t === 'regrueso'){
-    const cub = t === 'cubierta' || t === 'regrueso', L = cub ? CATALOGO.cub : CATALOGO.mel;
+  if (t === 'melamina' || t === 'canto' || CUBS.includes(t)){
+    const cub = CUBS.includes(t), L = cub ? CATALOGO.cub : CATALOGO.mel;
     const ms = [...new Set(L.filter(c => c.m && c.m !== '__g').map(c => c.m))].sort((a, b) => a.localeCompare(b, 'es'));
     const hayP = L.some(c => c.propio && !c.m);
     let mOpts = (t === 'canto' ? [['*', 'Cualquier marca y color']] : []).concat(ms.map(m => [m, m]), hayP ? [['__p', 'Colores propios']] : [], cub ? [['__g', 'Sin color de catálogo']] : []);
@@ -877,7 +919,8 @@ function camposHTML(t, f){
     const ev = +ev0 > 0 ? +ev0 : cub ? espCub(L.find(c => c.n === colSel)) : t === 'canto' ? 0.45 : 18;
     const marca = L.length ? `<label class="c">${cub ? 'Marca o tipo' : 'Marca'}${selec('np-marca', mOpts, mk)}</label>` : `<label class="c">Marca<input class="in" id="np-marca" value="${esc(mk)}"></label>`;
     const color = L.length ? `<label class="c"${mk === '*' ? ' hidden' : ''}>Color${selec('np-color', cOpts, colSel)}</label>` : `<label class="c">Color<input class="in" id="np-color" value="${esc(f.color || '')}"></label>`;
-    return marca + color + `<label class="c">Espesor${selec('np-esp', eL.map(v => [v, mm(v)]), ev)}</label>`;
+    return (t === 'respaldo' ? `<label class="c">Respaldo${selec('np-rc', [['bajo', 'Bajo (metro lineal)'], ['completo', 'Completo (m²)']], f.clase || 'bajo')}</label>` : '')
+      + marca + color + `<label class="c">Espesor${selec('np-esp', eL.map(v => [v, mm(v)]), ev)}</label>`;
   }
   if (t === 'corredera') return `<label class="c">Tipo${selec('np-ct', [['telescopica', 'Telescópica'], ['oculta', 'Oculta']], f.tipo || 'telescopica')}</label>`
     + `<label class="c">Largo${selec('np-cl', LARGOS_CORR.concat(+f.largo && !LARGOS_CORR.includes(+f.largo) ? [+f.largo] : []).map(v => [v, v + ' cm']), f.largo || 50)}</label>`;
@@ -894,6 +937,7 @@ function leerCampos(t){
     case 'melamina': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
     case 'canto': return v('np-marca') === '*' ? { marca: '*', color: '', esp: num(v('np-esp')) } : { marca: v('np-marca'), color: v('np-color'), esp: num(v('np-esp')) };
     case 'cubierta': case 'regrueso': return { marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
+    case 'respaldo': return { clase: v('np-rc') || 'bajo', marca: v('np-marca'), color: v('np-color'), E: num(v('np-esp')) };
     case 'corredera': return { tipo: v('np-ct'), largo: num(v('np-cl')) };
     case 'herraje': case 'led': return { item: v('np-item') };
     case 'gola': return { perfil: v('np-gp'), color: v('np-gc') };
@@ -918,7 +962,7 @@ function verForm(){
 function faltaForm(t, f){
   if ((t === 'melamina' || t === 'canto') && f.marca !== '*' && !f.marca && !f.color) return 'Elige la marca o el color.';
   if ((t === 'melamina') && !(f.E > 0)) return 'Elige el espesor.';
-  if ((t === 'cubierta' || t === 'regrueso') && !f.color) return 'Elige el color de la cubierta.';
+  if (CUBS.includes(t) && !f.color) return 'Elige el color de la cubierta.';
   if (t === 'otro' && !f.nombre) return 'Escribe el nombre, tal como aparece en la cotización.';
   return '';
 }
@@ -926,8 +970,8 @@ $('#np-tipo').addEventListener('change', () => { NP = { tipo: $('#np-tipo').valu
 $('#np-card').addEventListener('change', e => {
   if (e.target.id === 'np-tipo') return;
   const f = leerCampos(NP.tipo);
-  if (e.target.id === 'np-marca'){ f.color = ''; if (NP.tipo === 'cubierta' || NP.tipo === 'regrueso') f.E = ''; NP.f = f; pintarForm(); return; }
-  if (e.target.id === 'np-color' && (NP.tipo === 'cubierta' || NP.tipo === 'regrueso')){ const c = CATALOGO.cub.find(x => x.n === f.color); if (c){ f.E = espCub(c); NP.f = f; pintarForm(); return; } }
+  if (e.target.id === 'np-marca'){ f.color = ''; if (CUBS.includes(NP.tipo)) f.E = ''; NP.f = f; pintarForm(); return; }
+  if (e.target.id === 'np-color' && CUBS.includes(NP.tipo)){ const c = CATALOGO.cub.find(x => x.n === f.color); if (c){ f.E = espCub(c); NP.f = f; pintarForm(); return; } }
   NP.f = f; verForm();
 });
 $('#np-card').addEventListener('input', e => { if (e.target.id === 'np-p' || e.target.id === 'np-nom' || e.target.id === 'np-u') verForm(); });
@@ -965,7 +1009,7 @@ function pintarPrecios(){
   for (const [t, titulo] of TIPOS){
     const g = ls.filter(p => tipoDe(p) === t).sort((a, b) => String(a.nombre).localeCompare(b.nombre, 'es', { numeric: true })); if (!g.length) continue;
     h += `<tr class="grupo"><td colspan="5">${t === 'otro' ? 'Otros' : esc(titulo)}</td></tr>` + g.map(p => `<tr data-id="${esc(p.id)}"${EDIT && EDIT.id === p.id ? ' style="background:var(--accent-soft)"' : ''}>
-      <td>${esc(p.nombre)}</td><td>${esc(p.unidad)}</td><td class="n pr"><input class="in num" value="${fmt(p.precio, 0)}" inputmode="numeric" data-p aria-label="Precio de ${esc(p.nombre)}"></td>
+      <td>${esc(p.nombre)}${t === 'cubierta' && p.unidad === 'm²' ? '<small style="color:var(--warn)">Se ingresó por m²; ahora la cubierta va por metro lineal: revisa el precio.</small>' : ''}</td><td>${esc(t === 'cubierta' ? 'metro lineal' : p.unidad)}</td><td class="n pr"><input class="in num" value="${fmt(p.precio, 0)}" inputmode="numeric" data-p aria-label="Precio de ${esc(p.nombre)}"></td>
       <td class="mut peq">${esc(fecha(p.actualizado))}${p.por ? ' · ' + esc(String(p.por).split('@')[0]) : ''}</td>
       <td style="white-space:nowrap"><button class="btn sm" type="button" data-editar>Editar</button> <button class="btn sm" type="button" data-borrar title="Borrar" aria-label="Borrar">✕</button></td></tr>`).join('');
   }
@@ -976,7 +1020,7 @@ $('#t-precios').addEventListener('change', async e => {
   if (!e.target.matches('[data-p]')) return; const id = e.target.closest('tr').dataset.id, p = [...PRECIOS.values()].find(x => x.id === id); if (!p) return;
   const v = num(e.target.value), st = $('#p-est');
   if (!(v > 0)){ e.target.value = fmt(p.precio, 0); st.textContent = 'El precio tiene que ser mayor que cero.'; return; }
-  const { id: _id, ...resto } = p;
+  const { id: _id, ...resto } = p; if (tipoDe(p) === 'cubierta') resto.unidad = 'metro lineal';
   try { await DB.collection(COL.precios).doc(id).set(copia({ ...resto, precio: Math.round(v), actualizado: Date.now(), por: (N.usuario && N.usuario.email) || '' })); st.textContent = `Guardado: ${p.nombre}, ${peso(v)}.`; }
   catch(err){ st.textContent = 'No se pudo guardar: ' + N.errorNube(err); }
 });
@@ -1046,7 +1090,7 @@ async function arrancar(){
   if (d){
     await preciosListos; await catalogosListos;
     try { let foto = d.foto || ''; if (foto.length > 450000){ try { foto = await achicar(await (await fetch(foto)).blob(), 1400); } catch(_){ foto = ''; } }
-      const raw = JSON.parse(d.manifiesto), c = nueva({ raw, foto, disenoId: d.disenoId || '' });
+      const raw = JSON.parse(d.manifiesto), c = nueva({ raw, foto, alzados: d.alzados, disenoId: d.disenoId || '' });
       try { localStorage.removeItem('palmira-taller:a-cotizar'); } catch(_){}
       try { history.replaceState(null, '', location.pathname); } catch(_){}
       editar(c, d.manifiesto); $('#e-est').textContent = 'Cotización nueva desde el diseño (sin guardar).'; return; }
