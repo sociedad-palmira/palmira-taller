@@ -110,6 +110,7 @@ h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0;font-weight:700;te
 .svgv .mline{stroke:#e39b00;stroke-width:2.5;fill:none}.svgv .mdot{fill:#e39b00}.svgv .snapm{fill:none;stroke:#e39b00;stroke-width:2}
 .svgv .mbox{fill:#151515;opacity:.92}.svgv .mbox.pegado{fill:#3f6a0c}.svgv text.mtxt{fill:#fff;font-weight:600}
 .vt .zb{display:flex;gap:6px;margin-left:auto}.vt .zb[hidden]{display:none}.vt .zb button{min-width:40px;padding:0 10px}
+.vt #alz-pared{height:40px;width:auto;font-size:15px;border-color:var(--line)}
 .vt #b-medir[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#151515}
 </style>
 <main class="band main"><div class="wrap">
@@ -155,6 +156,7 @@ h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:0;font-weight:700;te
         <button type="button" role="tab" data-v="3d" aria-selected="true">3D</button>
         <button type="button" role="tab" data-v="plan" aria-selected="false">Planta</button>
         <button type="button" role="tab" data-v="alz" aria-selected="false" id="tab-alz">Alzado pared 1</button>
+        <select id="alz-pared" aria-label="Pared del alzado" hidden></select>
         <span class="zb" id="zb" hidden><button type="button" id="b-zout" aria-label="Alejar">−</button><button type="button" id="b-zin" aria-label="Acercar">+</button><button type="button" id="b-zfit">Ajustar</button></span>
         <button type="button" id="b-medir" aria-pressed="false" hidden title="Cinta métrica: haz clic, mantén y arrastra">Medir</button>
       </div>
@@ -1763,7 +1765,9 @@ function forms(){for(const el of $$("[data-k]")){if(el===document.activeElement)
 
 /* --- vistas --- */
 function setVista(v){S.ui.vista=v;for(const b of $$("[data-v]"))b.setAttribute("aria-selected",String(b.dataset.v===v));
-  cerrarRadial();cerrarPop();$("#fig").hidden=v!=="3d";$("#plan").hidden=v!=="plan";$("#alz").hidden=v!=="alz";$("#b-medir").hidden=v==="3d";$("#zb").hidden=v==="3d";MED=null;HOV=null;if(v==="3d"&&MEDIR)setMedir(false);render();save()}
+  cerrarRadial();cerrarPop();$("#fig").hidden=v!=="3d";$("#plan").hidden=v!=="plan";$("#alz").hidden=v!=="alz";$("#b-medir").hidden=v==="3d";$("#zb").hidden=v==="3d";MED=null;HOV=null;if(v==="3d"&&MEDIR)setMedir(false);render();syncAlzPared();save()}
+/* selector de pared junto a la pestaña de alzado: muestra las mismas paredes que «Pared activa» y las mantiene iguales */
+function syncAlzPared(){const s=$("#alz-pared"),pa=$("#pared-act");if(!s||!pa)return;s.innerHTML=pa.innerHTML;s.value=String(S.ui.pared);s.hidden=S.ui.vista!=="alz";$("#tab-alz").textContent="Alzado pared "+S.ui.pared}
 function setTab(t){S.ui.tab=t;for(const b of $$("[data-t]"))b.setAttribute("aria-selected",String(b.dataset.t===t));for(const x of["muebles","espacio","ajustes"])$("#p-"+x).hidden=x!==t;save()}
 function selModulo(id,ir){selMod=id;selP=null;if(id)abrir("muebles",id);
   for(const c of $$("[data-card^='muebles:']")){const on=c.dataset.card==="muebles:"+id,op=abierto.has(c.dataset.card.slice(8));c.classList.toggle("sel",on);c.classList.toggle("open",op);c.querySelector(".ch").setAttribute("aria-expanded",String(op))}
@@ -2498,7 +2502,8 @@ $("#pop").addEventListener("submit",ev=>{ev.preventDefault();if(!POP)return;if(P
     const c=$(`[data-card="${l}:${nw.id}"]`);if(c)c.scrollIntoView({block:"nearest"})}
   cerrarPop();render();if(txt)$("#s-mueb").textContent=txt});
 document.addEventListener("keydown",ev=>{if(ev.key!=="Escape")return;if(!$("#pop").hidden){cerrarPop();ev.stopImmediatePropagation()}else if(!$("#radial").hidden){if(RADM&&RADM.pila.length>1){RADM.pila.pop();pintarMenu()}else cerrarRadial();ev.stopImmediatePropagation()}},true);
-$("#pared-act").addEventListener("change",ev=>{S.ui.pared=+ev.target.value;render()});
+$("#pared-act").addEventListener("change",ev=>{S.ui.pared=+ev.target.value;VBOX.alz=null;render();syncAlzPared()});
+$("#alz-pared").addEventListener("change",ev=>{S.ui.pared=+ev.target.value;$("#pared-act").value=ev.target.value;VBOX.alz=null;render();syncAlzPared();save()});
 $("#b-add-c").addEventListener("click",()=>{snap();const k=+S.ui.pared,m=modulo(nuevoCod(null,"MC"),k,0,600,"MC01");m.desde=libre(k,600);S.muebles.push(m);selMod=m.id;abrir("muebles",m.id);lista("muebles");render();
   const c=$(`[data-card="muebles:${m.id}"]`);if(c)c.scrollIntoView({block:"nearest",behavior:"smooth"})});
 $("#b-add-t").addEventListener("click",()=>{snap();const k=+S.ui.pared,m={...modulo(nuevoCod(null,"MT"),k,0,600,"MT01"),H:TORRE.alto,puertas:1,inferior:"",repisas:4};m.desde=libre(k,600,[0,TORRE.alto]);S.muebles.push(m);selMod=m.id;abrir("muebles",m.id);lista("muebles");render();
