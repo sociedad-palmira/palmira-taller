@@ -8,6 +8,7 @@
 (function (raiz){
   const r1 = v => Math.round(v * 10) / 10;
   const sinAcentos = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const CUB_T = { cuarzo: ['Cuarzo', 20], granito: ['Granito', 20], sinterizada: ['Piedra sinterizada', 12], marmol: ['Mármol', 20], caliza: ['Caliza', 20] };
 
   /* tablero de un material: el que eligió el diseñador, o el primero que trae el archivo de SketchUp */
   function tableroDe(raw, mat){
@@ -120,10 +121,22 @@
       if (c.tipo === 'regrueso') o.regrueso += (+c.largo || 0) / 1000; else o.m2 += (+c.largo || 0) * (+c.ancho || 0) / 1e6;
     }
     const cubiertas = [...cubs.values()].map(o => ({ ...o, m2: Math.round(o.m2 * 100) / 100, regrueso: r1(o.regrueso) }));
+    /* lo que el cliente ve de la cubierta: material, color, espesor, respaldo y regrueso (del diseñador) */
+    let cubInfo = null;
+    if (est && est.cub && cubiertas.length){
+      const C = { mat: 'cuarzo', col: 'blanco', color: '', resp: 'bajo', altoResp: 60, regrueso: false, distAereo: 600, ...est.cub };
+      const T = CUB_T[C.mat] || CUB_T.cuarzo, tipos = new Set((raw.cubiertas || []).map(p => p.tipo));
+      const gen = (C.mat === 'sinterizada' ? { blanco: 'blanca', negro: 'negra', beige: 'beige' } : { blanco: 'blanco', negro: 'negro', beige: 'beige' })[C.col] || 'blanco';
+      cubInfo = { tipo: T[0], color: String(C.color || '').trim() || gen.charAt(0).toUpperCase() + gen.slice(1), esp: T[1],
+        resp: tipos.has('respaldo completo') ? 'completo' : tipos.has('respaldo') ? 'bajo' : 'no', altoResp: +C.altoResp || 0, distAereo: +C.distAereo || 0,
+        regrueso: tipos.has('regrueso'), cascadas: (raw.cubiertas || []).filter(p => /cascada/i.test(p.tipo || '')).length };
+    }
+    /* luz LED: cada punto es un conjunto de tira, fuente de poder y sensor (el diseñador pone uno por cada 10 m de tira) */
     let led = null;
     if (raw.led && +raw.led.metros > 0){
-      const l = raw.led;
-      led = { tono: l.tono_k, metros: +l.metros, rollos10: (l.rollos && +l.rollos['10m']) || 0, rollos5: (l.rollos && +l.rollos['5m']) || 0, perfiles: +l.perfiles_2m || 0, fuentes: +l.fuentes_100w || 0, sensores: +l.sensores || 0 };
+      const l = raw.led, fuentes = +l.fuentes_100w || 0, sensores = +l.sensores || 0;
+      led = { tono: l.tono_k, metros: +l.metros, rollos10: (l.rollos && +l.rollos['10m']) || 0, rollos5: (l.rollos && +l.rollos['5m']) || 0, perfiles: +l.perfiles_2m || 0, fuentes, sensores,
+        puntos: Math.max(fuentes, sensores, 1), zonas: [...new Set((l.tramos || []).map(t => t.zona).filter(Boolean))] };
     }
 
     /* módulos (para la descripción) */
@@ -133,7 +146,7 @@
     return { nombre: (raw.proyecto && raw.proyecto.nombre) || 'Proyecto', exportado: (raw.proyecto && raw.proyecto.exportado) || '',
       origen: est ? 'disenador' : 'sketchup', modulos, piezas: nPiezas, tableros,
       cantos: [...cantos].map(([nombre, m]) => ({ nombre, m: r1(m), esp: mats[nombre] && +mats[nombre].espesor_mm > 0 ? +mats[nombre].espesor_mm : null })).sort((a, b) => b.m - a.m),
-      herrajes, zocalo, cubiertas, led, espacio: est && est.esp ? { W: est.esp.W, L: est.esp.L, alto: est.esp.alto } : null,
+      herrajes, zocalo, cubiertas, cubInfo, led, espacio: est && est.esp ? { W: est.esp.W, L: est.esp.L, alto: est.esp.alto } : null,
       aj: est ? { tirador: aj.tirador, tirAereo: aj.tirAereo, matFrente: aj.matFrente, matCasco: aj.matCasco, golaCol: aj.golaCol, led: aj.led } : null };
   }
 
