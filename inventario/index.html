@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario · Palmira</title>
+<meta name="theme-color" content="#e9ece6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111311" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Cotizador del taller: mismas tintas del menú y del optimizador */
+:root{
+  --bg:#e9ece6; --surface:#f7f8f5; --raised:#ffffff; --ink:#171a17; --muted:#596059; --line:#c8cdc3; --line2:#dde1d8;
+  --cut:#ffd13e; --accent:#3f7410; --accent-soft:#dfeccd; --warn:#a5281d; --warn-soft:#f8e1dc;
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#111311; --surface:#1a1d19; --raised:#222621; --ink:#eceee8; --muted:#a3aa9f; --line:#353a33; --line2:#2a2e28;
+    --accent:#8fd14f; --accent-soft:#25331a; --warn:#ff8a7a; --warn-soft:#3a1f1b; color-scheme:dark}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;line-height:1.08;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{width:min(1120px,100%);margin:0 auto;padding:0 max(16px,3vw)}
+
+/* barra de arriba */
+.top{background:#171a17;color:#f4f3ee}
+.top .wrap{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;min-height:58px;padding-top:6px;padding-bottom:6px}
+.marca{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;min-height:44px}
+.marca b{font-family:var(--font-display);font-size:22px;letter-spacing:.02em}
+.top .tit{color:#c9ccc4}
+.nav{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nav a,.nav button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #4a4a46;background:transparent;color:#f4f3ee;font-weight:500;font-size:15px;text-decoration:none;cursor:pointer}
+.nav a:hover,.nav button:hover{background:#2a2a28}
+.pn-punto{width:8px;height:8px;border-radius:50%;background:#8fd14f;flex:none}
+
+/* pestañas */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 20px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 14px;min-height:46px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--cut)}
+
+/* piezas comunes */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer;text-decoration:none;color:inherit}
+.btn:hover{background:var(--raised)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri:hover{opacity:.9}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:18px}
+.btn.peligro{color:var(--warn);border-color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:default}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:24px;margin-bottom:12px}
+.card h3{font-size:19px;margin:14px 0 8px}
+.mut{color:var(--muted)}
+.peq{font-size:14px}
+label.c{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label.c span.h{font-weight:400;color:var(--muted)}
+input.in,select.in,textarea.in{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);padding:8px 12px;width:100%}
+textarea.in{min-height:84px;resize:vertical;line-height:1.4}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:760px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.aviso{background:var(--warn-soft);color:var(--ink);border-left:4px solid var(--warn);padding:10px 14px;border-radius:8px;margin-bottom:14px}
+.ok{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:8px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;background:var(--line2);color:var(--ink);white-space:nowrap}
+.chip.enviada{background:#fff1c2;color:#5b4700}.chip.aceptada{background:var(--accent-soft);color:var(--accent)}.chip.rechazada{background:var(--warn-soft);color:var(--warn)}
+@media (prefers-color-scheme:dark){.chip.enviada{background:#3b3214;color:#ffd96a}}
+
+/* tablas */
+.tw{overflow-x:auto;margin:0 -4px}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+table.t th{font-size:13px;color:var(--muted);font-weight:600}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.t tr.excl td{opacity:.45}
+table.t tr.falta td.pr input{border-color:var(--warn);background:var(--warn-soft)}
+table.t input.in{min-height:38px;padding:4px 8px}
+table.t .pr{width:140px}
+table.t .ct{width:90px}
+table.t small{display:block;color:var(--muted);font-size:13px}
+.grupo td{font-family:var(--font-display);font-weight:600;font-size:17px;padding-top:16px!important;border-bottom-color:var(--line)!important}
+
+/* inventario */
+.resumen{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:baseline;margin:0 0 14px}
+.resumen b{font-family:var(--font-display);font-size:24px}
+.neg{color:var(--warn);font-weight:600}
+.pos{color:var(--accent);font-weight:600}
+.proy{display:flex;gap:8px;flex-wrap:wrap}
+.proy label{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:22px;padding:6px 12px;background:var(--surface);font-size:15px;min-height:40px;cursor:pointer}
+.proy label:has(input:checked){border-color:var(--ink)}
+.compra{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:10px}
+.compra summary{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;padding:12px 14px;cursor:pointer;align-items:center;list-style:none}
+.compra summary::-webkit-details-marker{display:none}
+.compra summary .tot{font-weight:600;font-variant-numeric:tabular-nums}
+.compra .cuerpo{padding:0 14px 12px}
+.sign{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media print{
+  body *{visibility:hidden}
+  #v-lista, #v-lista *{visibility:visible}
+  #v-lista{position:absolute;left:0;top:0;width:100%}
+  #v-lista .noimp{display:none!important}
+  @page{size:A4;margin:14mm}
+}
+</style>
+<script src="../comun/nube.js"></script>
+<script src="../comun/cantidades.js"></script>
+<script src="../comun/materiales.js"></script>
+<script src="../comun/stock.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="marca" href="../" title="Volver al menú de Palmira"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 2h6v6H2zM10 2h6v6h-6zM2 10h6v6H2zM10 10h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><b>Palmira</b></a>
+  <span class="tit">Inventario</span>
+  <nav class="nav" aria-label="Palmira"><a href="../disenador/">Diseñador</a><a href="../optimizador/">Optimizador</a><a href="../cotizador/">Cotizador</a><button type="button" data-cuenta>Entrar</button></nav>
+</div></header>
+
+<main class="wrap" id="app">
+  <div id="sin-cuenta" class="card" hidden style="margin-top:24px">
+    <h2>Entra con la cuenta del taller</h2>
+    <p class="mut">El inventario se guarda en la base de datos de Palmira y lo ven todos los equipos del taller.</p>
+    <button class="btn pri" type="button" data-cuenta-abrir>Entrar</button>
+    <p class="mut peq" id="sin-cuenta-msg"></p>
+  </div>
+
+  <div id="con-cuenta" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-vista="stock" aria-selected="true">Inventario</button>
+      <button role="tab" data-vista="lista" aria-selected="false">Lista de compras</button>
+      <button role="tab" data-vista="compras" aria-selected="false">Compras</button>
+      <button role="tab" data-vista="movs" aria-selected="false">Movimientos</button>
+    </div>
+
+    <!-- inventario -->
+    <section id="v-stock">
+      <div class="card" id="ni-card">
+        <h2>Agregar al inventario</h2>
+        <p class="mut peq" style="margin:-6px 0 12px">Para cargar lo que ya hay en el taller. Si el material ya está en el inventario, la cantidad se suma. Lo que se compra después se ingresa en <b>Compras</b>.</p>
+        <div class="grid g4">
+          <label class="c">Tipo<select class="in" id="ni-tipo"></select></label>
+          <span id="ni-campos" style="display:contents"></span>
+          <label class="c">Cantidad<span class="h" id="ni-por">planchas</span><input class="in num" id="ni-cant" inputmode="decimal"></label>
+          <label class="c">Precio unitario<span class="h">Opcional, con IVA</span><input class="in num" id="ni-p" inputmode="numeric" placeholder="$"></label>
+        </div>
+        <p class="peq" id="ni-ver" style="margin:10px 0 0"></p>
+        <div class="fila" style="margin-top:10px"><button class="btn pri" type="button" id="ni-ok">Agregar al inventario</button><span class="mut peq" id="ni-msg" role="status"></span></div>
+      </div>
+      <div class="resumen" id="s-res"></div>
+      <div class="fila" style="margin-bottom:12px"><input class="in" id="s-buscar" type="search" placeholder="Buscar en el inventario" style="max-width:340px">
+        <label class="fila peq" style="gap:6px"><input type="checkbox" id="s-cero"> Mostrar los que están en cero</label><span class="peq" id="s-est" role="status" style="margin-left:auto"></span></div>
+      <div class="tw card" style="padding:8px 14px"><table class="t" id="t-stock"><thead><tr><th>Material</th><th class="n">Hay</th><th class="n">Reservado</th><th class="n">Disponible</th><th class="n">Precio</th><th class="n">Valor</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="mut peq">«Reservado» es lo que necesitan los proyectos aceptados que todavía no pasan a fabricación. Al pasar un proyecto a <b>En fabricación</b> en el cotizador, sus materiales se descuentan de «Hay».</p>
+    </section>
+
+    <!-- lista de compras -->
+    <section id="v-lista" hidden>
+      <div class="card noimp">
+        <h2>Proyectos para comprar</h2>
+        <p class="mut peq" style="margin:-6px 0 10px">Los proyectos aceptados (con el abono) que todavía no pasan a fabricación. Marca los que quieres comprar.</p>
+        <div class="proy" id="l-proy"></div>
+      </div>
+      <h2 style="font-size:26px;margin:4px 0 4px">Lista de compras</h2>
+      <p class="mut peq" id="l-sub" style="margin:0 0 10px"></p>
+      <div class="fila noimp" style="margin-bottom:10px"><button class="btn pri" type="button" id="l-compra">Ingresar la compra de esta lista</button><button class="btn" type="button" id="l-imp">Imprimir</button>
+        <label class="fila peq" style="gap:6px;margin-left:auto"><input type="checkbox" id="l-todo"> Mostrar también lo que ya hay</label></div>
+      <div class="tw card" style="padding:8px 14px"><table class="t" id="t-lista"><thead><tr><th>Material</th><th class="n">Necesitan</th><th class="n">Hay</th><th class="n">Comprar</th><th class="n">Precio</th><th class="n">Subtotal</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- compras -->
+    <section id="v-compras" hidden>
+      <div class="card" id="nc-card">
+        <h2 id="nc-tit">Nueva compra</h2>
+        <div class="grid g4">
+          <label class="c">Fecha<input class="in" type="date" id="nc-fecha"></label>
+          <label class="c">Proveedor<input class="in" id="nc-prov" list="nc-provs" autocomplete="off"><datalist id="nc-provs"></datalist></label>
+          <label class="c">Boleta o factura<input class="in" id="nc-doc" placeholder="N°"></label>
+          <label class="c">Nota<input class="in" id="nc-nota"></label>
+        </div>
+        <h3>Materiales comprados</h3>
+        <div class="tw"><table class="t" id="t-nc"><thead><tr><th>Material</th><th class="n ct">Cantidad</th><th class="n pr">Precio unitario</th><th>Características</th><th class="n">Subtotal</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="card" style="background:var(--raised);margin:12px 0 0">
+          <div class="grid g4">
+            <label class="c">Tipo<select class="in" id="nc-tipo"></select></label>
+            <span id="nc-campos" style="display:contents"></span>
+            <label class="c">Cantidad<span class="h" id="nc-por">planchas</span><input class="in num" id="nc-cant" inputmode="decimal"></label>
+            <label class="c">Precio unitario<span class="h">Con IVA, como en la boleta</span><input class="in num" id="nc-p" inputmode="numeric" placeholder="$"></label>
+            <label class="c" style="grid-column:span 2">Características<span class="h">Marca, modelo, medida u otro dato del producto</span><input class="in" id="nc-car"></label>
+          </div>
+          <p class="peq" id="nc-ver" style="margin:10px 0 0"></p>
+          <div class="fila" style="margin-top:8px"><button class="btn" type="button" id="nc-add">+ Agregar a la compra</button><span class="mut peq" id="nc-msg2" role="status"></span></div>
+        </div>
+        <div class="fila" style="margin-top:14px"><button class="btn pri" type="button" id="nc-ok">Guardar compra</button><button class="btn" type="button" id="nc-no">Vaciar</button>
+          <span class="mut peq" id="nc-msg" role="status"></span><span style="margin-left:auto;font-family:var(--font-display);font-size:24px;font-weight:700" id="nc-tot"></span></div>
+        <p class="mut peq" style="margin:10px 0 0">Al guardar, cada material suma su cantidad al inventario y su precio pasa a la lista de precios del cotizador.</p>
+      </div>
+      <h2 style="font-size:26px;margin:18px 0 10px">Compras ingresadas</h2>
+      <div id="l-compras"></div>
+    </section>
+
+    <!-- movimientos -->
+    <section id="v-movs" hidden>
+      <div class="fila" style="margin-bottom:12px"><input class="in" id="m-buscar" type="search" placeholder="Buscar por material o proyecto" style="max-width:340px"></div>
+      <div class="tw card" style="padding:8px 14px"><table class="t" id="t-movs"><thead><tr><th>Fecha</th><th>Material</th><th class="n">Cambio</th><th class="n">Queda</th><th>Motivo</th><th>Por</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+'use strict';
+const N = window.PalmiraNube, M = window.PalmiraMateriales, S = window.PalmiraStock;
+const { norm, idDe, num, fmt, esc, copia, armar, inferir, tipoDe, TIPOS, TIPOS_ALTA, OPC, faltaForm, crearForm } = M;
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const peso = v => '$ ' + Math.round(+v || 0).toLocaleString('es-CL');
+const fecha = t => t ? new Date(t).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const hora = t => t ? new Date(t).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const cant = (v, u) => `${fmt(v, 2)}${u ? ' ' + plural(u, v) : ''}`;
+const plural = (u, v) => Math.abs(+v - 1) < 1e-9 ? u : ({ plancha: 'planchas', metro: 'metros', 'metro lineal': 'metros lineales', par: 'pares', unidad: 'unidades', rollo: 'rollos', perfil: 'perfiles' }[u] || u);
+const yo = () => (N.usuario && N.usuario.email) || '';
+let DB = null, INV = new Map(), PRECIOS = new Map(), COTS = [], COMPRAS = [], MOVS = [], VISTA = 'stock';
+
+/* ---------- datos ---------- */
+function escuchar(col, ord, lim, fn){
+  let q = DB.collection(col); if (ord) q = q.orderBy(ord, 'desc'); if (lim) q = q.limit(lim);
+  q.onSnapshot(s => { fn(s.docs.map(d => ({ ...d.data(), id: d.id }))); pintar(); }, e => { console.error(e); $('#s-est').textContent = 'No se pudo leer: ' + N.errorNube(e); });
+}
+const reservado = () => S.necesidades(COTS.filter(c => c.estado === 'aceptada'));
+const refPrecio = clave => { const p = PRECIOS.get(clave), i = INV.get(clave); return (p && +p.precio) || (i && +i.precio) || 0; };
+
+/* ---------- vistas ---------- */
+function verVista(v){
+  VISTA = v; for (const s of ['stock', 'lista', 'compras', 'movs']) $('#v-' + s).hidden = s !== v;
+  $$('.tabs [data-vista]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vista === v))); pintar();
+}
+$$('.tabs [data-vista]').forEach(b => b.addEventListener('click', () => verVista(b.dataset.vista)));
+function pintar(){ if (VISTA === 'stock') pintarStock(); else if (VISTA === 'lista') pintarLista(); else if (VISTA === 'compras') pintarCompras(); else pintarMovs(); }
+
+/* ---------- inventario ---------- */
+const formNI = crearForm($('#ni-campos'), 'ni', () => verNI(), { soloColor: true });
+$('#ni-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
+$('#ni-tipo').addEventListener('change', () => formNI.poner($('#ni-tipo').value, {}));
+function verNI(){
+  const t = formNI.tipo, f = formNI.leer(), a = armar(t, f), ya = INV.get(a.clave), falta = faltaForm(t, f);
+  $('#ni-por').textContent = plural(a.unidad, 2);
+  if (!$('#ni-p').value && refPrecio(a.clave)) $('#ni-p').placeholder = fmt(refPrecio(a.clave), 0); else $('#ni-p').placeholder = '$';
+  $('#ni-ver').innerHTML = falta ? `<span class="mut">${esc(falta)}</span>` : `Queda como <b>${esc(a.nombre)}</b>${ya ? ` · ya hay ${esc(cant(ya.cant, a.unidad))}, se suma` : ''}.`;
+}
+$('#ni-card').addEventListener('input', e => { if (e.target.id === 'ni-cant' || e.target.id === 'ni-p') verNI(); });
+$('#ni-ok').addEventListener('click', async () => {
+  const t = formNI.tipo, f = formNI.leer(), a = armar(t, f), n = num($('#ni-cant').value), p = num($('#ni-p').value) || refPrecio(a.clave), m = $('#ni-msg'), falta = faltaForm(t, f);
+  if (falta){ m.textContent = falta; return; }
+  if (!(n > 0)){ m.textContent = 'Falta la cantidad.'; $('#ni-cant').focus(); return; }
+  if (t === 'melamina' && !f.color){ m.textContent = 'Elige el color de la melamina.'; return; }
+  const b = $('#ni-ok'); b.disabled = true;
+  try { await S.mover(DB, [{ ...a, tipo: t, f, cant: n, precio: p }], { tipo: 'ajuste', nota: 'Carga inicial del inventario' }, yo());
+    m.textContent = `Agregado: ${cant(n, a.unidad)} de ${a.nombre}.`; $('#ni-cant').value = ''; $('#ni-p').value = ''; verNI(); $('#ni-cant').focus(); }
+  catch(err){ m.textContent = 'No se pudo guardar: ' + N.errorNube(err); }
+  finally { b.disabled = false; }
+});
+$('#ni-cant').addEventListener('keydown', e => { if (e.key === 'Enter') $('#ni-ok').click(); });
+
+function pintarStock(){
+  const res = reservado(), q = norm($('#s-buscar').value), cero = $('#s-cero').checked;
+  const items = [...INV.values()].filter(i => (cero || Math.abs(+i.cant) > 1e-9 || res.has(i.clave)) && (!q || norm(i.nombre).includes(q)));
+  for (const [k, r] of res) if (!INV.has(k) && (!q || norm(r.nombre).includes(q))) items.push({ ...r, cant: 0, precio: 0, id: null, soloReserva: true });
+  let valor = 0, h = '';
+  for (const [t, titulo] of TIPOS){
+    const g = items.filter(i => tipoDe(i) === t).sort((a, b) => String(a.nombre).localeCompare(b.nombre, 'es', { numeric: true })); if (!g.length) continue;
+    h += `<tr class="grupo"><td colspan="7">${t === 'otro' ? 'Otros' : esc(titulo)}</td></tr>` + g.map(i => {
+      const r = res.get(i.clave), rv = r ? r.cant : 0, disp = (+i.cant || 0) - rv, pr = +i.precio || refPrecio(i.clave), v = Math.max(0, +i.cant || 0) * pr; valor += v;
+      return `<tr data-k="${esc(i.clave)}">
+        <td>${esc(i.nombre)}<small>${esc(i.unidad)}${r ? ' · reservado para ' + r.proyectos.map(p => p.numero ? 'N° ' + String(p.numero).padStart(4, '0') : p.nombre).join(', ') : ''}</small></td>
+        <td class="n pr">${i.soloReserva ? '<span class="mut">0</span>' : `<input class="in num" data-hay value="${fmt(i.cant, 2)}" inputmode="decimal" aria-label="Cantidad de ${esc(i.nombre)}">`}</td>
+        <td class="n">${rv ? fmt(rv, 2) : ''}</td>
+        <td class="n ${disp < -1e-9 ? 'neg' : ''}">${fmt(disp, 2)}</td>
+        <td class="n">${pr ? peso(pr) : '<span class="mut">sin precio</span>'}</td>
+        <td class="n">${v ? peso(v) : ''}</td>
+        <td>${i.soloReserva ? '' : '<button class="btn sm" type="button" data-borrar title="Quitar del inventario" aria-label="Quitar del inventario">✕</button>'}</td></tr>`;
+    }).join('');
+  }
+  $('#t-stock tbody').innerHTML = h || `<tr><td colspan="7" class="mut">${INV.size ? 'Nada con ese filtro.' : 'El inventario está vacío. Agrega arriba lo que ya tienen en el taller.'}</td></tr>`;
+  const neg = [...INV.values()].filter(i => +i.cant < -1e-9).length;
+  $('#s-res').innerHTML = `<span>Valor del inventario <b>${peso(valor)}</b></span><span class="mut">${INV.size} materiales</span>${neg ? `<span class="neg">${neg} en negativo: se usaron sin estar en el inventario</span>` : ''}`;
+}
+$('#s-buscar').addEventListener('input', pintarStock); $('#s-cero').addEventListener('change', pintarStock);
+$('#t-stock').addEventListener('change', async e => {
+  if (!e.target.matches('[data-hay]')) return; const k = e.target.closest('tr').dataset.k, i = INV.get(k); if (!i) return;
+  const v = num(e.target.value), d = Math.round((v - (+i.cant || 0)) * 1000) / 1000; if (Math.abs(d) < 1e-9) return;
+  const nota = prompt(`Ajustar ${i.nombre}: de ${fmt(i.cant, 2)} a ${fmt(v, 2)}. ¿Motivo? (opcional)`, 'Conteo del taller');
+  if (nota === null){ e.target.value = fmt(i.cant, 2); return; }
+  try { await S.mover(DB, [{ ...i, cant: d, precio: 0 }], { tipo: 'ajuste', nota: nota || 'Ajuste' }, yo()); $('#s-est').textContent = `Ajustado: ${i.nombre}, ahora ${fmt(v, 2)}.`; }
+  catch(err){ $('#s-est').textContent = 'No se pudo guardar: ' + N.errorNube(err); }
+});
+$('#t-stock').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-hay]')) e.target.blur(); });
+$('#t-stock').addEventListener('click', async e => {
+  if (!e.target.closest('[data-borrar]')) return; const k = e.target.closest('tr').dataset.k, i = INV.get(k); if (!i) return;
+  if (!confirm(`¿Quitar «${i.nombre}» del inventario? Queda en movimientos como ajuste a cero.`)) return;
+  try { if (+i.cant) await S.mover(DB, [{ ...i, cant: -(+i.cant), precio: 0 }], { tipo: 'ajuste', nota: 'Quitado del inventario' }, yo());
+    await DB.collection('inventario').doc(idDe(k)).delete(); }
+  catch(err){ alert('No se pudo quitar: ' + N.errorNube(err)); }
+});
+
+/* ---------- lista de compras ---------- */
+let SEL = null;   // proyectos marcados (null = todos los aceptados)
+function pintarLista(){
+  const acep = COTS.filter(c => c.estado === 'aceptada').sort((a, b) => (a.numero || 0) - (b.numero || 0));
+  if (SEL) for (const id of [...SEL]) if (!acep.some(c => c.id === id)) SEL.delete(id);
+  const marcadas = acep.filter(c => !SEL || SEL.has(c.id));
+  $('#l-proy').innerHTML = acep.length ? acep.map(c => `<label><input type="checkbox" data-id="${esc(c.id)}"${!SEL || SEL.has(c.id) ? ' checked' : ''}>
+      <span><b>${c.numero ? 'N° ' + String(c.numero).padStart(4, '0') : 'Sin número'}</b> · ${esc((c.cliente && c.cliente.nombre) || 'Sin cliente')} · ${esc((c.proyecto && c.proyecto.nombre) || '')}</span></label>`).join('')
+    : '<p class="mut" style="margin:0">No hay cotizaciones aceptadas. En el cotizador, marca como <b>Aceptada</b> cada proyecto que ya tiene el abono.</p>';
+  const nec = S.necesidades(marcadas), filas = [], todo = $('#l-todo').checked;
+  for (const [k, n] of nec){ const hay = INV.has(k) ? +INV.get(k).cant || 0 : 0; filas.push({ ...n, hay, comprar: Math.max(0, Math.round((n.cant - hay) * 1000) / 1000) }); }
+  for (const [k, i] of INV) if (!nec.has(k) && +i.cant < -1e-9) filas.push({ clave: k, tipo: i.tipo, f: i.f, cat: i.cat, nombre: i.nombre, unidad: i.unidad, cant: 0, proyectos: [], hay: +i.cant, comprar: -(+i.cant) });
+  let tot = 0, h = '';
+  const vis = filas.filter(r => todo || r.comprar > 1e-9);
+  for (const [t, titulo] of TIPOS){
+    const g = vis.filter(r => tipoDe(r) === t).sort((a, b) => String(a.nombre).localeCompare(b.nombre, 'es', { numeric: true })); if (!g.length) continue;
+    h += `<tr class="grupo"><td colspan="6">${t === 'otro' ? 'Otros' : esc(titulo)}</td></tr>` + g.map(r => {
+      const pr = refPrecio(r.clave), sub = r.comprar * pr; tot += sub;
+      const quien = r.proyectos.length ? r.proyectos.map(p => `${p.numero ? 'N° ' + String(p.numero).padStart(4, '0') : esc(p.nombre)}: ${fmt(p.cant, 2)}`).join(' · ') : 'Faltó en un proyecto en fabricación';
+      return `<tr><td>${esc(r.nombre)}<small>${esc(r.unidad)} · ${quien}</small></td><td class="n">${fmt(r.cant, 2)}</td><td class="n ${r.hay < -1e-9 ? 'neg' : ''}">${fmt(r.hay, 2)}</td>
+        <td class="n"><b>${r.comprar > 1e-9 ? fmt(r.comprar, 2) : '—'}</b></td><td class="n">${pr ? peso(pr) : '<span class="mut">sin precio</span>'}</td><td class="n">${sub ? peso(sub) : ''}</td></tr>`;
+    }).join('');
+  }
+  $('#t-lista tbody').innerHTML = h || `<tr><td colspan="6" class="mut">${marcadas.length ? 'Ya hay todo lo que necesitan los proyectos marcados.' : 'Marca uno o más proyectos.'}</td></tr>`;
+  const nC = vis.filter(r => r.comprar > 1e-9).length;
+  $('#l-sub').textContent = `${marcadas.length} proyecto${marcadas.length === 1 ? '' : 's'} · ${nC} material${nC === 1 ? '' : 'es'} por comprar · costo estimado ${peso(tot)} (con los precios de la lista)`;
+  $('#l-compra').disabled = !nC; $('#l-compra').comprar = filas.filter(r => r.comprar > 1e-9);
+}
+$('#l-proy').addEventListener('change', e => {
+  const id = e.target.dataset.id; if (!id) return;
+  if (!SEL) SEL = new Set(COTS.filter(c => c.estado === 'aceptada').map(c => c.id));
+  if (e.target.checked) SEL.add(id); else SEL.delete(id); pintarLista();
+});
+$('#l-todo').addEventListener('change', pintarLista);
+$('#l-imp').addEventListener('click', () => window.print());
+$('#l-compra').addEventListener('click', () => {
+  const rs = $('#l-compra').comprar || []; if (!rs.length) return;
+  if (NC.lineas.length && !confirm('La compra que estás armando ya tiene materiales. ¿Agregar los de la lista?')) return;
+  for (const r of rs){
+    const ex = NC.lineas.find(l => l.clave === r.clave);
+    if (ex) ex.cant = Math.max(ex.cant, r.comprar); else NC.lineas.push({ clave: r.clave, tipo: r.tipo || tipoDe(r), f: r.f || inferir(r)[1], cat: r.cat, nombre: r.nombre, unidad: r.unidad, cant: r.comprar, precio: refPrecio(r.clave), car: '' });
+  }
+  verVista('compras'); $('#nc-msg').textContent = 'Revisa las cantidades y escribe el precio que pagaste en cada material.';
+});
+
+/* ---------- compras ---------- */
+const NC = { lineas: [] };
+const hoyISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+$('#nc-fecha').value = hoyISO();
+const formNC = crearForm($('#nc-campos'), 'nc', () => verNC(), { soloColor: true });
+$('#nc-tipo').innerHTML = OPC(TIPOS_ALTA, 'melamina');
+$('#nc-tipo').addEventListener('change', () => formNC.poner($('#nc-tipo').value, {}));
+function verNC(){
+  const t = formNC.tipo, f = formNC.leer(), a = armar(t, f), falta = faltaForm(t, f), pr = refPrecio(a.clave);
+  $('#nc-por').textContent = plural(a.unidad, 2);
+  $('#nc-ver').innerHTML = falta ? `<span class="mut">${esc(falta)}</span>` : `<b>${esc(a.nombre)}</b>${pr ? ` · en la lista de precios: ${peso(pr)} por ${esc(a.unidad)}` : ''}${INV.get(a.clave) ? ` · en el taller: ${esc(cant(INV.get(a.clave).cant, a.unidad))}` : ''}`;
+}
+$('#nc-card').addEventListener('input', e => { if (e.target.id === 'nc-cant' || e.target.id === 'nc-p') verNC(); });
+$('#nc-add').addEventListener('click', () => {
+  const t = formNC.tipo, f = formNC.leer(), a = armar(t, f), n = num($('#nc-cant').value), p = num($('#nc-p').value), m = $('#nc-msg2'), falta = faltaForm(t, f);
+  if (falta){ m.textContent = falta; return; }
+  if (t === 'melamina' && !f.color){ m.textContent = 'Elige el color de la melamina.'; return; }
+  if (!(n > 0)){ m.textContent = 'Falta la cantidad.'; $('#nc-cant').focus(); return; }
+  const ex = NC.lineas.find(l => l.clave === a.clave);
+  if (ex){ ex.cant += n; if (p > 0) ex.precio = p; } else NC.lineas.push({ clave: a.clave, tipo: t, f: copia(f), cat: a.cat, nombre: a.nombre, unidad: a.unidad, cant: n, precio: p || refPrecio(a.clave), car: $('#nc-car').value.trim() });
+  m.textContent = `Agregado: ${a.nombre}.`; $('#nc-cant').value = ''; $('#nc-p').value = ''; $('#nc-car').value = ''; pintarNC(); $('#nc-cant').focus();
+});
+$('#nc-p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#nc-add').click(); });
+function pintarNC(){
+  const tot = NC.lineas.reduce((s, l) => s + (+l.cant || 0) * (+l.precio || 0), 0);
+  $('#t-nc tbody').innerHTML = NC.lineas.length ? NC.lineas.map((l, i) => `<tr data-i="${i}"${!(+l.precio > 0) ? ' class="falta"' : ''}>
+      <td>${esc(l.nombre)}<small>${esc(l.unidad)}</small></td>
+      <td class="n ct"><input class="in num" data-f="cant" value="${fmt(l.cant, 2)}" inputmode="decimal"></td>
+      <td class="n pr"><input class="in num" data-f="precio" value="${+l.precio ? fmt(l.precio, 0) : ''}" inputmode="numeric" placeholder="$"></td>
+      <td><input class="in" data-f="car" value="${esc(l.car || '')}" placeholder="Opcional"></td>
+      <td class="n">${peso((+l.cant || 0) * (+l.precio || 0))}</td>
+      <td><button class="btn sm" type="button" data-quitar aria-label="Quitar">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="mut">Agrega abajo los materiales de la boleta o factura, o trae los de la lista de compras.</td></tr>';
+  $('#nc-tot').textContent = NC.lineas.length ? peso(tot) : '';
+  const ps = [...new Set(COMPRAS.map(c => c.proveedor).filter(Boolean))]; $('#nc-provs').innerHTML = ps.map(p => `<option value="${esc(p)}">`).join('');
+}
+$('#t-nc').addEventListener('change', e => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return; const l = NC.lineas[+tr.dataset.i], f = e.target.dataset.f; if (!l || !f) return;
+  if (f === 'car') l.car = e.target.value.trim(); else l[f] = num(e.target.value); pintarNC();
+});
+$('#t-nc').addEventListener('click', e => { if (!e.target.closest('[data-quitar]')) return; NC.lineas.splice(+e.target.closest('tr').dataset.i, 1); pintarNC(); });
+$('#nc-no').addEventListener('click', () => { if (NC.lineas.length && !confirm('¿Vaciar la compra que estás armando?')) return; NC.lineas = []; $('#nc-msg').textContent = ''; pintarNC(); });
+$('#nc-ok').addEventListener('click', async () => {
+  const m = $('#nc-msg'), ls = NC.lineas.filter(l => +l.cant > 0);
+  if (!ls.length){ m.textContent = 'La compra no tiene materiales.'; return; }
+  const sin = ls.filter(l => !(+l.precio > 0));
+  if (sin.length && !confirm(`${sin.length} material${sin.length > 1 ? 'es' : ''} sin precio. Entran al inventario igual, pero no cambian la lista de precios. ¿Guardar?`)) return;
+  const b = $('#nc-ok'); b.disabled = true; m.textContent = 'Guardando…';
+  try {
+    const ref = DB.collection('compras').doc(), ahora = Date.now(), quien = yo();
+    const compra = copia({ fecha: $('#nc-fecha').value || hoyISO(), proveedor: $('#nc-prov').value.trim(), documento: $('#nc-doc').value.trim(), nota: $('#nc-nota').value.trim(),
+      lineas: ls.map(l => ({ clave: l.clave, tipo: l.tipo, f: l.f, cat: l.cat, nombre: l.nombre, unidad: l.unidad, cant: +l.cant, precio: Math.round(+l.precio || 0), car: l.car || '' })),
+      total: Math.round(ls.reduce((s, l) => s + (+l.cant) * (+l.precio || 0), 0)), creada: ahora, por: quien, anulada: false });
+    await ref.set(compra);
+    await S.mover(DB, compra.lineas, { tipo: 'compra', id: ref.id, nombre: [compra.proveedor, compra.documento].filter(Boolean).join(' · ') || 'Compra' }, quien);
+    /* el precio pagado pasa a la lista de precios del cotizador */
+    const lote = DB.batch();
+    for (const l of compra.lineas) if (l.precio > 0){
+      const a = armar(l.tipo, l.f), ok = a.clave === l.clave, viejo = PRECIOS.get(l.clave) || {};
+      lote.set(DB.collection('precios').doc(idDe(l.clave)), copia({ ...viejo, id: undefined, clave: l.clave, cat: ok ? a.cat : l.cat, tipo: ok ? l.tipo : (viejo.tipo || null), f: ok ? l.f : (viejo.f || null),
+        nombre: ok ? a.nombre : l.nombre, unidad: l.unidad, precio: l.precio, actualizado: ahora, por: quien, desde: 'compra' }));
+    }
+    await lote.commit();
+    NC.lineas = []; $('#nc-doc').value = ''; $('#nc-nota').value = ''; pintarNC();
+    m.textContent = `Compra guardada: ${compra.lineas.length} material${compra.lineas.length > 1 ? 'es' : ''}, ${peso(compra.total)}. El inventario y la lista de precios quedaron al día.`;
+  } catch(err){ console.error(err); m.textContent = 'No se pudo guardar: ' + N.errorNube(err); }
+  finally { b.disabled = false; }
+});
+function pintarCompras(){
+  pintarNC();
+  $('#l-compras').innerHTML = COMPRAS.length ? COMPRAS.map(c => `<details class="compra" data-id="${esc(c.id)}">
+      <summary><span><b>${esc(fecha(new Date(c.fecha + 'T12:00')))}</b></span><span>${esc(c.proveedor || 'Sin proveedor')}${c.documento ? ' · ' + esc(c.documento) : ''} <span class="mut peq">· ${c.lineas.length} material${c.lineas.length > 1 ? 'es' : ''}${c.por ? ' · ' + esc(String(c.por).split('@')[0]) : ''}</span>${c.anulada ? ' <span class="chip rechazada">Anulada</span>' : ''}</span><span class="tot">${peso(c.total)}</span></summary>
+      <div class="cuerpo"><div class="tw"><table class="t"><thead><tr><th>Material</th><th class="n">Cantidad</th><th class="n">Precio</th><th>Características</th><th class="n">Subtotal</th></tr></thead><tbody>
+        ${c.lineas.map(l => `<tr><td>${esc(l.nombre)}</td><td class="n">${esc(cant(l.cant, l.unidad))}</td><td class="n">${l.precio ? peso(l.precio) : ''}</td><td class="mut">${esc(l.car || '')}</td><td class="n">${peso(l.cant * (l.precio || 0))}</td></tr>`).join('')}
+      </tbody></table></div>${c.nota ? `<p class="mut peq">${esc(c.nota)}</p>` : ''}
+      ${c.anulada ? '' : '<button class="btn sm peligro" type="button" data-anular>Anular compra</button> <span class="mut peq">Resta del inventario lo que sumó. La lista de precios no cambia.</span>'}</div></details>`).join('')
+    : '<div class="card"><p class="mut" style="margin:0">Todavía no hay compras ingresadas.</p></div>';
+}
+$('#l-compras').addEventListener('click', async e => {
+  if (!e.target.closest('[data-anular]')) return; const id = e.target.closest('[data-id]').dataset.id, c = COMPRAS.find(x => x.id === id); if (!c) return;
+  if (!confirm(`¿Anular la compra de ${c.proveedor || 'sin proveedor'} por ${peso(c.total)}? Se resta del inventario lo que sumó.`)) return;
+  try { await S.mover(DB, c.lineas.map(l => ({ ...l, cant: -l.cant, precio: 0 })), { tipo: 'ajuste', id: c.id, nombre: 'Compra anulada', nota: 'Compra anulada' }, yo());
+    await DB.collection('compras').doc(id).set(copia({ ...c, id: undefined, anulada: true, anuladaPor: yo(), anuladaEl: Date.now() })); }
+  catch(err){ alert('No se pudo anular: ' + N.errorNube(err)); }
+});
+
+/* ---------- movimientos ---------- */
+const MOTIVO = { compra: 'Compra', fabricacion: 'Fabricación', devolucion: 'Devuelto', ajuste: 'Ajuste' };
+function pintarMovs(){
+  const q = norm($('#m-buscar').value), ls = MOVS.filter(m => !q || norm([m.nombre, m.ref && m.ref.nombre, m.ref && m.ref.numero, m.nota].join(' ')).includes(q));
+  $('#t-movs tbody').innerHTML = ls.length ? ls.map(m => `<tr><td class="mut peq" style="white-space:nowrap">${esc(hora(m.fecha))}</td><td>${esc(m.nombre)}<small>${esc(m.unidad)}</small></td>
+      <td class="n sign ${m.cant < 0 ? 'neg' : 'pos'}">${m.cant > 0 ? '+' : ''}${fmt(m.cant, 2)}</td><td class="n">${fmt(m.despues, 2)}</td>
+      <td>${esc(MOTIVO[m.tipo] || m.tipo)}${m.ref && (m.ref.numero || m.ref.nombre) ? ' · ' + esc(m.ref.numero ? 'N° ' + String(m.ref.numero).padStart(4, '0') + ' ' + (m.ref.nombre || '') : m.ref.nombre) : ''}${m.nota && m.tipo === 'ajuste' ? `<small>${esc(m.nota)}</small>` : ''}</td>
+      <td class="mut peq">${esc(String(m.por || '').split('@')[0])}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="mut">Sin movimientos todavía.</td></tr>';
+}
+$('#m-buscar').addEventListener('input', pintarMovs);
+
+/* ---------- inicio ---------- */
+$('[data-cuenta-abrir]').addEventListener('click', () => N.abrirCuenta());
+async function arrancar(){
+  try { DB = (await N.nube()).db; }
+  catch(e){ $('#sin-cuenta').hidden = false; $('#sin-cuenta-msg').textContent = 'No se pudo conectar con la base de datos: ' + N.errorNube(e); return; }
+  if (!N.usuario){ $('#sin-cuenta').hidden = false; return; }
+  $('#con-cuenta').hidden = false;
+  M.cargarCatalogos(DB).then(() => { formNI.poner('melamina', {}); formNC.poner('melamina', {}); });
+  formNI.poner('melamina', {}); formNC.poner('melamina', {});
+  escuchar('inventario', null, null, ds => { INV = new Map(ds.map(d => [d.clave, d])); });
+  escuchar('precios', null, null, ds => { PRECIOS = new Map(ds.map(d => [d.clave, d])); });
+  escuchar('cotizaciones', 'actualizada', 300, ds => { COTS = ds; });
+  escuchar('compras', 'creada', 100, ds => { COMPRAS = ds; });
+  escuchar('movimientos', 'fecha', 300, ds => { MOVS = ds; });
+  const v = (location.hash || '').slice(1); verVista(['stock', 'lista', 'compras', 'movs'].includes(v) ? v : 'stock');
+}
+N.nube().then(() => { const antes = N.usuario ? N.usuario.uid : null; N.alCambiar(u => { if ((u ? u.uid : null) !== antes) location.reload(); }); }).catch(() => {});
+arrancar();
+})();
+</script>
+</body>
+</html>

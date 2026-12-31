@@ -194,6 +194,41 @@
   // en la base de datos del taller caben documentos más grandes que en Claude (proyectos de SketchUp completos)
   window.PALMIRA_MAX_DOC = 750000;
 
+  /* ---------- inventario del taller junto a la lista de materiales: qué hay y qué hay que comprar para este diseño ---------- */
+  function inventarioEnDiseno(){
+    const Q = window.PalmiraCantidades, M = window.PalmiraMateriales, S = window.PalmiraStock, ancla = document.getElementById('t-herr');
+    if (!Q || !M || !S || !ancla) return;
+    const caja = document.createElement('div'); caja.id = 'pi-inv'; caja.style.marginTop = '36px'; caja.hidden = true;
+    (ancla.closest('.two') || ancla.parentNode).after(caja);
+    const esc = M.esc, fmt = M.fmt;
+    let INV = new Map(), RES = new Map(), espera = 0, sig = '';
+    const pintar = () => {
+      const pre = document.getElementById('json'); let raw = null; try { raw = JSON.parse(pre ? pre.textContent : ''); } catch(_){}
+      if (!raw || !Array.isArray(raw.muebles) || !raw.muebles.length){ caja.hidden = true; return; }
+      let ls = []; try { ls = M.lineasDe(Q.calcular(raw)); } catch(e){ console.error(e); caja.hidden = true; return; }
+      const filas = ls.map(l => { const i = INV.get(l.clave), hay = i ? +i.cant || 0 : 0, res = RES.has(l.clave) ? RES.get(l.clave).cant : 0, disp = Math.round((hay - res) * 1000) / 1000;
+        return { ...l, hay, res, disp, comprar: Math.max(0, Math.round((l.cant - Math.max(0, disp)) * 1000) / 1000) }; });
+      const n = filas.filter(f => f.comprar > 1e-9).length, s2 = JSON.stringify(filas.map(f => [f.clave, f.cant, f.disp]));
+      if (s2 === sig && !caja.hidden) return; sig = s2;
+      caja.hidden = false;
+      caja.innerHTML = `<h2>En el taller</h2><p class="sub" style="margin:-8px 0 8px">${n ? `Hay que comprar ${n} material${n > 1 ? 'es' : ''} para este diseño.` : 'En el taller hay todo lo que necesita este diseño.'}
+          «Disponible» es lo que hay en el inventario menos lo reservado para proyectos aceptados. <a href="../inventario/#lista">Ver la lista de compras</a></p>
+        <div class="scroll"><table class="stack"><thead><tr><th>Material</th><th class="n">Necesita</th><th class="n">Disponible</th><th class="n">Comprar</th></tr></thead><tbody>
+        ${filas.map(f => `<tr><td data-l="Material">${esc(f.nombre)}<small class="h" style="display:block">${esc(f.unidad)}${f.res ? ` · ${fmt(f.res, 2)} reservado` : ''}</small></td>
+          <td class="n" data-l="Necesita">${fmt(f.cant, 2)}</td><td class="n" data-l="Disponible">${fmt(f.disp, 2)}</td>
+          <td class="n" data-l="Comprar">${f.comprar > 1e-9 ? `<b style="color:var(--bad)">${fmt(f.comprar, 2)}</b>` : '<span style="color:var(--ok)">hay</span>'}</td></tr>`).join('')}
+        </tbody></table></div>`;
+    };
+    const luego = () => { clearTimeout(espera); espera = setTimeout(pintar, 400); };
+    N.nube().then(({ db }) => {
+      if (!N.usuario) return;
+      db.collection('inventario').onSnapshot(q => { INV = new Map(q.docs.map(d => [d.data().clave, d.data()])); sig = ''; luego(); }, e => console.error(e));
+      db.collection('cotizaciones').orderBy('actualizada', 'desc').limit(300).onSnapshot(q => { RES = S.necesidades(q.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => c.estado === 'aceptada')); sig = ''; luego(); }, e => console.error(e));
+      const pre = document.getElementById('json');
+      if (pre) new MutationObserver(luego).observe(pre, { childList: true, characterData: true, subtree: true });
+    }).catch(() => {});
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     // sin la cuenta del taller el proyecto queda solo en este navegador: botón para entrar junto a «Guardar»
     N.nube().then(() => {
@@ -213,6 +248,7 @@
       let alz = []; try { if (typeof window.palmiraAlzados === 'function') alz = window.palmiraAlzados(); } catch(_){}
       window.PALMIRA_COTIZAR(txt, null, alz);
     });
+    inventarioEnDiseno();
     const b = document.getElementById('b-optim');
     if (!b) return;
     b.addEventListener('click', () => {

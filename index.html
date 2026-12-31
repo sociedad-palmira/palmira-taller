@@ -10,7 +10,7 @@ const alOptimizador = () => { if (location.hash.length > 1) location.replace('op
 alOptimizador(); addEventListener('hashchange', alOptimizador);
 </script>
 <title>Palmira · Taller</title>
-<meta name="description" content="Herramientas del taller de Palmira Diseño & Mueblería: diseñador de cocinas, optimizador de cortes y cotizador.">
+<meta name="description" content="Herramientas del taller de Palmira Diseño & Mueblería: diseñador de cocinas, optimizador de cortes, cotizador e inventario.">
 <meta name="theme-color" content="#e9ece6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111311" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,8 +44,8 @@ h1,h2{font-family:var(--font-display);font-weight:700;margin:0;line-height:1.05;
 main{flex:1;padding-top:clamp(20px,5vh,56px);padding-bottom:40px}
 .eyebrow{font-family:var(--font-display);font-weight:600;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
 h1{font-size:clamp(36px,5.4vw,58px)}
-.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:clamp(22px,4vh,36px)}
-@media (max-width:900px){.apps{grid-template-columns:1fr 1fr}}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:clamp(22px,4vh,36px)}
+@media (max-width:1100px){.apps{grid-template-columns:1fr 1fr}}
 @media (max-width:600px){.apps{grid-template-columns:1fr}}
 .app{position:relative;display:flex;flex-direction:column;gap:10px;min-height:270px;padding:24px 24px 22px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:inherit;text-decoration:none;overflow:hidden;transition:transform .15s ease,box-shadow .15s ease,background .15s}
 .app::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--cut)}
@@ -118,6 +118,17 @@ footer .wrap{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:space-betw
       <h2>Cotizador</h2>
       <p>El precio de cada proyecto a partir del diseño: materiales, mano de obra, gastos y utilidad, con la cotización lista para el cliente.</p>
       <span class="ir">Abrir el cotizador <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </a>
+    <a class="app" href="inventario/">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 84 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M6 60V22L42 4l36 18v38"/>
+        <rect x="16" y="40" width="16" height="20"/><rect x="32" y="40" width="16" height="20"/><rect x="24" y="24" width="16" height="16"/>
+        <rect x="52" y="30" width="18" height="30" fill="#ffd13e" stroke="none" opacity=".9"/><path d="M52 30h18v30H52z"/>
+        <path d="M56 38h10M56 45h10M56 52h10" stroke-width="1.6"/>
+      </svg></span>
+      <h2>Inventario</h2>
+      <p>Lo que hay en el taller, las compras y la lista de lo que falta comprar para los proyectos aceptados.</p>
+      <span class="ir">Abrir el inventario <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 9h11M10 4.5 14.5 9 10 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </a>
   </div>
 
